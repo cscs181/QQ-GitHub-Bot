@@ -10,19 +10,31 @@
 
 __author__ = "yanyongyu"
 
+from importlib import import_module
+
 import nonebot
 from sqlalchemy import URL
-from nonebot.adapters.qq import Adapter as QQAdapter
+from pydantic import Field, BaseModel
 from nonebot.adapters.github import Adapter as GitHubAdapter
-from nonebot.adapters.onebot.v11 import Adapter as ONEBOT_V11_Adapter
 
-nonebot.init()
+
+class Config(BaseModel):
+    chat_adapters: list[str] = Field(
+        default_factory=lambda: [
+            "nonebot.adapters.qq",
+            "nonebot.adapters.onebot.v11",
+        ]
+    )
+
+
+# Uninfo 0.11.2 caches sessions without the bot ID; disable cross-event caching.
+nonebot.init(uninfo_cache=False)
 app = nonebot.get_asgi()
 
 driver = nonebot.get_driver()
-driver.register_adapter(QQAdapter)
 driver.register_adapter(GitHubAdapter)
-driver.register_adapter(ONEBOT_V11_Adapter)
+for module in nonebot.get_plugin_config(Config).chat_adapters:
+    driver.register_adapter(import_module(module).Adapter)
 
 config = driver.config
 config.sqlalchemy_database_url = URL.create(  # type: ignore

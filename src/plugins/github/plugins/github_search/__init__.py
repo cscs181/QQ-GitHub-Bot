@@ -1,28 +1,29 @@
-"""
-@Author         : yanyongyu
-@Date           : 2023-11-27 14:31:21
-@LastEditors    : yanyongyu
-@LastEditTime   : 2024-09-08 11:45:23
-@Description    : None
-@GitHub         : https://github.com/yanyongyu
-"""
+"""GitHub 搜索。"""
 
-__author__ = "yanyongyu"
-
+from nonebot import logger
+from nonebot.typing import T_State
 from nonebot.matcher import Matcher
-from nonebot.adapters import Message
-from nonebot import logger, on_command
+from nonebot.adapters import Bot, Event
+from nonebot_plugin_uninfo import Uninfo
 from nonebot.plugin import PluginMetadata
-from nonebot.params import CommandArg, ArgPlainText
+from arclet.alconna import AllParam, namespace
+from arclet.alconna.argv import set_namespace_argv_type
 from nonebot.adapters.github import ActionFailed, ActionTimeout
+from nonebot_plugin_alconna import (
+    Args,
+    Check,
+    Alconna,
+    Arparma,
+    Subcommand,
+    UniMessage,
+    on_alconna,
+)
 
 from src.plugins.github import config
 from src.plugins.github.helpers import NO_GITHUB_EVENT
-from src.plugins.github.dependencies import (
-    AUTHORIZED_USER,
-    GITHUB_PUBLIC_CONTEXT,
-    allow_cancellation,
-)
+from src.plugins.github.argv import PreservingMessageArgv
+from src.plugins.github.dependencies import AUTHORIZED_USER, GITHUB_PUBLIC_CONTEXT
+from src.plugins.github.dependencies.cancellation import wait_for_text, is_cancellation
 
 __plugin_meta__ = PluginMetadata(
     "GitHub 搜索",
@@ -32,169 +33,145 @@ __plugin_meta__ = PluginMetadata(
     "/search user: 搜索 GitHub 用户\n",
 )
 
+with namespace("github_search") as SEARCH_NAMESPACE:
+    SEARCH_NAMESPACE.disable_builtin_options = {"help", "shortcut", "completion"}
 
-code_search = on_command(
-    ("search", "code"),
-    aliases={"搜索代码"},
+set_namespace_argv_type(SEARCH_NAMESPACE.name, PreservingMessageArgv)
+
+search_command = Alconna(
+    "{command:search}",
+    Args["query?", AllParam],
+    Subcommand("code", Args["query?", AllParam]),
+    Subcommand("repo", Args["query?", AllParam]),
+    Subcommand("user", Args["query?", AllParam]),
+    namespace=SEARCH_NAMESPACE,
+)
+search = on_alconna(
+    search_command,
+    use_cmd_start=True,
+    rule=NO_GITHUB_EVENT,
+    priority=config.github_command_priority,
+)
+chinese_search = on_alconna(
+    Alconna(
+        "{command:(搜索代码|搜索仓库|搜索用户|搜索)}",
+        Args["query?", AllParam],
+        namespace=SEARCH_NAMESPACE,
+    ),
+    use_cmd_start=True,
     rule=NO_GITHUB_EVENT,
     priority=config.github_command_priority,
 )
 
 
-@code_search.handle()
-async def handle_code_search(
-    matcher: Matcher,
-    user: AUTHORIZED_USER,  # need authorized user because of rate limit
-    arg: Message = CommandArg(),
+async def is_code_search(
+    _event: Event, _bot: Bot, _state: T_State, result: Arparma
+) -> bool:
+    return "code" in result.subcommands or result.header["command"] == "搜索代码"
+
+
+@search.handle(parameterless=(Check(is_code_search),))
+@chinese_search.handle(parameterless=(Check(is_code_search),))
+async def authorize_code_search(user: AUTHORIZED_USER):
+    """Code search requires an authorized user because of GitHub rate limits."""
+
+
+@search.handle()
+@chinese_search.handle()
+async def parse_query(
+    matcher: Matcher, session: Uninfo, result: Arparma, state: T_State
 ):
-    if query := arg.extract_plain_text().strip():
-        matcher.set_arg("query", arg.__class__(query))
-
-
-@code_search.got(
-    "query",
-    prompt="请发送想要搜索的内容",
-    parameterless=(allow_cancellation("已取消"),),
-)
-async def do_code_search(context: GITHUB_PUBLIC_CONTEXT, query: str = ArgPlainText()):
+    kind = next(
+        (name for name in ("code", "repo", "user") if name in result.subcommands),
+        {"搜索代码": "code", "搜索用户": "user"}.get(result.header["command"], "repo"),
+    )
+    content = (
+        result.query(f"{kind}.query") if result.subcommands else result.query("query")
+    )
+    query = content.extract_plain_text().strip() if content is not None else ""
+    subject = {"code": "内容", "repo": "仓库", "user": "用户"}[kind]
     if not query:
-        await code_search.reject(
-            "搜索内容不能为空！\n请重新发送想要搜索的内容，"
+        await UniMessage.text(f"请发送想要搜索的{subject}").send(fallback=False)
+    while True:
+        if not query:
+            query = await wait_for_text(session, matcher)
+        if is_cancellation(query):
+            await search.finish(UniMessage.text("已取消"), fallback=False)
+        if query:
+            break
+        await UniMessage.text(
+            f"搜索{subject}不能为空！\n请重新发送想要搜索的{subject}，"
             "例如：「nonebot」\n或发送「取消」以取消"
-        )
+        ).send(fallback=False)
+    state["search_kind"] = kind
+    state["search_query"] = query
+
+
+@search.handle()
+@chinese_search.handle()
+async def do_search(state: T_State, context: GITHUB_PUBLIC_CONTEXT):
+    kind = state["search_kind"]
+    query = state["search_query"]
 
     try:
         async with context() as bot:
-            resp = await bot.rest.search.async_code(q=query, per_page=5)
-            result = resp.parsed_data
+            if kind == "code":
+                code_result = (
+                    await bot.rest.search.async_code(q=query, per_page=5)
+                ).parsed_data
+                total_count = code_result.total_count
+                entries = [item.html_url for item in code_result.items]
+            elif kind == "user":
+                user_result = (
+                    await bot.rest.search.async_users(q=query, per_page=5)
+                ).parsed_data
+                total_count = user_result.total_count
+                entries = [
+                    f"{item.html_url}\n{item.bio or '暂无描述'}"
+                    for item in user_result.items
+                ]
+            else:
+                repo_result = (
+                    await bot.rest.search.async_repos(q=query, per_page=5)
+                ).parsed_data
+                total_count = repo_result.total_count
+                entries = [
+                    f"{item.html_url}\n{item.description or '无仓库描述'}"
+                    for item in repo_result.items
+                ]
     except ActionTimeout:
-        await code_search.finish("GitHub API 超时，请稍后再试")
+        await search.finish(
+            UniMessage.text("GitHub API 超时，请稍后再试"), fallback=False
+        )
     except ActionFailed as e:
         if e.response.status_code == 401:
-            await code_search.finish(
-                "你的 GitHub 帐号授权已过期，请使用 /auth 进行刷新"
+            await search.finish(
+                UniMessage.text("你的 GitHub 帐号授权已过期，请使用 /auth 进行刷新"),
+                fallback=False,
             )
-        elif e.response.status_code in {403, 429}:
-            await code_search.finish("GitHub API 调用次数超过限制，请稍后再试")
-        logger.opt(exception=e).error(f"Failed while searching code: {e}")
-        await code_search.finish("未知错误发生，请尝试重试或联系管理员")
+        if e.response.status_code in {403, 429}:
+            await search.finish(
+                UniMessage.text("GitHub API 调用次数超过限制，请稍后再试"),
+                fallback=False,
+            )
+        logger.opt(exception=e).error(f"Failed while searching {kind}: {e}")
+        await search.finish(
+            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
+        )
     except Exception as e:
-        logger.opt(exception=e).error(f"Failed while searching code: {e}")
-        await code_search.finish("未知错误发生，请尝试重试或联系管理员")
-
-    if not result.items:
-        await code_search.finish("未找到相关代码")
-    else:
-        await code_search.finish(
-            f"共计 {result.total_count} 个结果\n\n"
-            + "\n\n".join(code.html_url for code in result.items)
+        logger.opt(exception=e).error(f"Failed while searching {kind}: {e}")
+        await search.finish(
+            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
         )
 
-
-repo_search = on_command(
-    "search",
-    aliases={("search", "repo"), "搜索", "搜索仓库"},
-    rule=NO_GITHUB_EVENT,
-    priority=config.github_command_priority,
-)
-
-
-@repo_search.handle()
-async def handle_repo_search(matcher: Matcher, arg: Message = CommandArg()):
-    if query := arg.extract_plain_text().strip():
-        matcher.set_arg("query", arg.__class__(query))
-
-
-@repo_search.got(
-    "query",
-    prompt="请输入想要搜索的仓库",
-    parameterless=(allow_cancellation("已取消"),),
-)
-async def do_repo_search(context: GITHUB_PUBLIC_CONTEXT, query: str = ArgPlainText()):
-    if not query:
-        await code_search.reject(
-            "搜索仓库不能为空！\n请重新发送想要搜索的仓库，"
-            "例如：「nonebot」\n或发送「取消」以取消"
+    if not entries:
+        await search.finish(
+            UniMessage.text(
+                f"未找到相关{ {'code': '代码', 'repo': '仓库', 'user': '用户'}[kind] }"
+            ),
+            fallback=False,
         )
-
-    try:
-        async with context() as bot:
-            resp = await bot.rest.search.async_repos(q=query, per_page=5)
-            result = resp.parsed_data
-    except ActionTimeout:
-        await repo_search.finish("GitHub API 超时，请稍后再试")
-    except ActionFailed as e:
-        if e.response.status_code == 401:
-            await repo_search.finish(
-                "你的 GitHub 帐号授权已过期，请使用 /auth 进行刷新"
-            )
-        logger.opt(exception=e).error(f"Failed while searching repo: {e}")
-        await repo_search.finish("未知错误发生，请尝试重试或联系管理员")
-    except Exception as e:
-        logger.opt(exception=e).error(f"Failed while searching repo: {e}")
-        await repo_search.finish("未知错误发生，请尝试重试或联系管理员")
-
-    if not result.items:
-        await repo_search.finish("未找到相关仓库")
-    else:
-        await repo_search.finish(
-            f"共计 {result.total_count} 个结果\n\n"
-            + "\n\n".join(
-                f"{repo.html_url}\n{repo.description or '无仓库描述'}"
-                for repo in result.items
-            )
-        )
-
-
-user_search = on_command(
-    ("search", "user"),
-    aliases={"搜索用户"},
-    rule=NO_GITHUB_EVENT,
-    priority=config.github_command_priority,
-)
-
-
-@user_search.handle()
-async def handle_user_search(matcher: Matcher, arg: Message = CommandArg()):
-    if query := arg.extract_plain_text().strip():
-        matcher.set_arg("query", arg.__class__(query))
-
-
-@user_search.got(
-    "query",
-    prompt="请输入想要搜索的用户",
-    parameterless=(allow_cancellation("已取消"),),
-)
-async def do_user_search(context: GITHUB_PUBLIC_CONTEXT, query: str = ArgPlainText()):
-    if not query:
-        await code_search.reject(
-            "搜索用户不能为空！\n请重新发送想要搜索的用户，"
-            "例如：「nonebot」\n或发送「取消」以取消"
-        )
-
-    try:
-        async with context() as bot:
-            resp = await bot.rest.search.async_users(q=query, per_page=5)
-            result = resp.parsed_data
-    except ActionTimeout:
-        await user_search.finish("GitHub API 超时，请稍后再试")
-    except ActionFailed as e:
-        if e.response.status_code == 401:
-            await user_search.finish(
-                "你的 GitHub 帐号授权已过期，请使用 /auth 进行刷新"
-            )
-        logger.opt(exception=e).error(f"Failed while searching user: {e}")
-        await user_search.finish("未知错误发生，请尝试重试或联系管理员")
-    except Exception as e:
-        logger.opt(exception=e).error(f"Failed while searching user: {e}")
-        await user_search.finish("未知错误发生，请尝试重试或联系管理员")
-
-    if not result.items:
-        await user_search.finish("未找到相关用户")
-    else:
-        await user_search.finish(
-            f"共计 {result.total_count} 个结果\n\n"
-            + "\n\n".join(
-                f"{user.html_url}\n{user.bio or '暂无描述'}" for user in result.items
-            )
-        )
+    await search.finish(
+        UniMessage.text(f"共计 {total_count} 个结果\n\n" + "\n\n".join(entries)),
+        fallback=False,
+    )

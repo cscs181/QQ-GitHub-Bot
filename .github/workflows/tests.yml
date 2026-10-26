@@ -1,0 +1,47 @@
+name: Migration Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "migrations/**"
+      - "bot.py"
+      - "pyproject.toml"
+      - "poetry.lock"
+      - ".github/workflows/tests.yml"
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.12"]
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: migration
+          POSTGRES_PASSWORD: migration
+          POSTGRES_DB: migration
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U migration -d migration"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+asyncpg://migration:migration@127.0.0.1:5432/migration
+      TEST_REDIS_PORT: "6379"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-python
+        with:
+          python-version: ${{ matrix.python }}
+      - run: poetry run pytest

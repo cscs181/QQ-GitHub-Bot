@@ -9,7 +9,7 @@
 
 __author__ = "yanyongyu"
 
-from .image import qqofficial_conditional_image as qqofficial_conditional_image
+from .image import image_message as image_message
 
 # isort: split
 

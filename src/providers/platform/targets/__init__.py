@@ -14,6 +14,7 @@ from typing import Annotated, TypeAlias
 from pydantic import Field
 
 from ._base import TargetType as TargetType
+from ._base import TargetRoute as TargetRoute
 from ._base import BaseTargetInfo as BaseTargetInfo
 
 # isort: split
@@ -22,6 +23,7 @@ from .user import UserInfo as UserInfo
 from .user import QQUserInfo as QQUserInfo
 from .user import BaseUserInfo as BaseUserInfo
 from .user import QQGuildUserInfo as QQGuildUserInfo
+from .user import PlatformUserInfo as PlatformUserInfo
 from .user import QQOfficialUserInfo as QQOfficialUserInfo
 
 # isort: split
@@ -29,6 +31,7 @@ from .user import QQOfficialUserInfo as QQOfficialUserInfo
 from .group import GroupInfo as GroupInfo
 from .group import QQGroupInfo as QQGroupInfo
 from .group import BaseGroupInfo as BaseGroupInfo
+from .group import PlatformGroupInfo as PlatformGroupInfo
 from .group import QQGuildChannelInfo as QQGuildChannelInfo
 from .group import QQOfficialGroupInfo as QQOfficialGroupInfo
 

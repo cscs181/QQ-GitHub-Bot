@@ -11,29 +11,23 @@ __author__ = "yanyongyu"
 
 from nonebot import on_regex
 from nonebot.plugin import PluginMetadata
-from nonebot.adapters.onebot.v11 import MessageSegment as QQMS
-from nonebot.adapters.qq import MessageSegment as QQOfficialMS
 
 from src.plugins.github import config
-from src.plugins.github.helpers import NO_GITHUB_EVENT
+from src.providers.platform import TARGET_INFO, MESSAGE_INFO
 from src.plugins.github.libs.opengraph import get_opengraph_image
+from src.plugins.github.helpers import NO_GITHUB_EVENT, image_message
 from src.plugins.github.dependencies import (
     COMMIT,
     RELEASE,
     REPOSITORY,
     STORE_REGEX_VARS,
 )
-from src.providers.platform import (
-    TARGET_INFO,
-    MESSAGE_INFO,
-    TargetType,
-    extract_sent_message,
-)
 from src.plugins.github.cache.message_tag import (
     RepoTag,
     CommitTag,
     ReleaseTag,
     create_message_tag,
+    create_sent_message_tags,
 )
 from src.plugins.github.libs.github import (
     FULLREPO_REGEX,
@@ -79,20 +73,10 @@ async def handle(
     if not (image := await get_opengraph_image(tag)):
         return
 
-    match target_info.type:
-        case TargetType.QQ_USER | TargetType.QQ_GROUP:
-            result = await repo_graph.send(QQMS.image(image))
-        case (
-            TargetType.QQ_OFFICIAL_USER
-            | TargetType.QQGUILD_USER
-            | TargetType.QQ_OFFICIAL_GROUP
-            | TargetType.QQGUILD_CHANNEL
-        ):
-            result = await repo_graph.send(QQOfficialMS.file_image(image))
+    result = await (await image_message(image, target_info)).send(fallback=False)
 
     tag = RepoTag(owner=repo.owner.login, repo=repo.name, is_receive=False)
-    if sent_message_info := extract_sent_message(target_info, result):
-        await create_message_tag(sent_message_info, tag)
+    await create_sent_message_tags(result, tag)
 
 
 commit_graph = on_regex(
@@ -127,22 +111,12 @@ async def handle_commit(
     if not (image := await get_opengraph_image(tag)):
         return
 
-    match target_info.type:
-        case TargetType.QQ_USER | TargetType.QQ_GROUP:
-            result = await commit_graph.send(QQMS.image(image))
-        case (
-            TargetType.QQ_OFFICIAL_USER
-            | TargetType.QQGUILD_USER
-            | TargetType.QQ_OFFICIAL_GROUP
-            | TargetType.QQGUILD_CHANNEL
-        ):
-            result = await commit_graph.send(QQOfficialMS.file_image(image))
+    result = await (await image_message(image, target_info)).send(fallback=False)
 
     tag = CommitTag(
         owner=repo.owner.login, repo=repo.name, commit=commit.sha, is_receive=False
     )
-    if sent_message_info := extract_sent_message(target_info, result):
-        await create_message_tag(sent_message_info, tag)
+    await create_sent_message_tags(result, tag)
 
 
 release_graph = on_regex(
@@ -171,19 +145,9 @@ async def handle_release(
     if not (image := await get_opengraph_image(tag)):
         return
 
-    match target_info.type:
-        case TargetType.QQ_USER | TargetType.QQ_GROUP:
-            result = await release_graph.send(QQMS.image(image))
-        case (
-            TargetType.QQ_OFFICIAL_USER
-            | TargetType.QQGUILD_USER
-            | TargetType.QQ_OFFICIAL_GROUP
-            | TargetType.QQGUILD_CHANNEL
-        ):
-            result = await release_graph.send(QQOfficialMS.file_image(image))
+    result = await (await image_message(image, target_info)).send(fallback=False)
 
     tag = ReleaseTag(
         owner=repo.owner.login, repo=repo.name, tag=release.tag_name, is_receive=False
     )
-    if sent_message_info := extract_sent_message(target_info, result):
-        await create_message_tag(sent_message_info, tag)
+    await create_sent_message_tags(result, tag)

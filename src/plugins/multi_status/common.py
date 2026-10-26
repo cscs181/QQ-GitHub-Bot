@@ -10,13 +10,14 @@
 __author__ = "yanyongyu"
 
 
-from nonebot import on_command
 from nonebot_plugin_status import status_permission
+from nonebot_plugin_alconna import Alconna, on_alconna
 
 from . import server_status
 
-command = on_command(
-    "status",
+command = on_alconna(
+    Alconna("status"),
+    use_cmd_start=True,
     aliases={"状态"},
     permission=status_permission,
     priority=10,

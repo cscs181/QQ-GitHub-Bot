@@ -16,7 +16,6 @@ from .common import STORE_REGEX_VARS as STORE_REGEX_VARS
 # isort: split
 
 from .cancellation import is_cancellation as is_cancellation
-from .cancellation import allow_cancellation as allow_cancellation
 
 # isort: split
 

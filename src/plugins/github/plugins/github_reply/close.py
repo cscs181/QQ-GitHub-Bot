@@ -11,40 +11,38 @@ __author__ = "yanyongyu"
 
 import re
 
+from nonebot import logger
 from githubkit.utils import UNSET
 from nonebot.typing import T_State
-from nonebot.adapters import Message
-from nonebot import logger, on_command
-from nonebot.params import CommandArg
+from arclet.alconna import AllParam
 from nonebot.adapters.github import ActionFailed, ActionTimeout
+from nonebot_plugin_alconna import Args, Alconna, Arparma, UniMessage, on_alconna
 
 from src.plugins.github import config
+from src.providers.platform import MESSAGE_INFO
 from src.plugins.github.utils import get_github_bot
 from src.plugins.github.helpers import NO_GITHUB_EVENT
 from src.plugins.github.libs.github import ISSUE_REGEX, FULLREPO_REGEX
-from src.plugins.github.cache.message_tag import (
-    IssueTag,
-    PullRequestTag,
-    create_message_tag,
-)
-from src.providers.platform import (
-    TARGET_INFO,
-    MESSAGE_INFO,
-    TargetType,
-    extract_sent_message,
-)
 from src.plugins.github.dependencies import (
     ISSUE,
     AUTHORIZED_USER,
     OPTIONAL_REPLY_TAG,
     bypass_key,
 )
+from src.plugins.github.cache.message_tag import (
+    IssueTag,
+    PullRequestTag,
+    create_message_tag,
+    create_sent_message_tags,
+)
+
+from . import REPLY_NAMESPACE
 
 ISSUE_CLOSE_REASON = ("completed", "not_planned")
 
-close = on_command(
-    "close",
-    aliases={"关闭"},
+close = on_alconna(
+    Alconna("{:(close|关闭)}", Args["text", AllParam, None], namespace=REPLY_NAMESPACE),
+    use_cmd_start=True,
     rule=NO_GITHUB_EVENT,
     priority=config.github_command_priority,
     block=True,
@@ -56,9 +54,11 @@ async def parse_arg(
     state: T_State,
     user: AUTHORIZED_USER,  # command need auth
     tag: OPTIONAL_REPLY_TAG,
-    arg: Message = CommandArg(),
+    result: Arparma,
 ):
-    args = arg.extract_plain_text().strip().split(maxsplit=1)
+    argument: UniMessage | None = result.query("text")
+    text = argument.extract_plain_text().strip() if argument is not None else ""
+    args = text.split(maxsplit=1)
     # user reply to a issue or pr
     if isinstance(tag, IssueTag | PullRequestTag):
         state["owner"] = tag.owner
@@ -71,9 +71,12 @@ async def parse_arg(
     elif args:
         if not (matched := re.match(rf"^{FULLREPO_REGEX}#{ISSUE_REGEX}$", args[0])):
             await close.finish(
-                "Issue 或 PR 信息错误！\n请重新发送要关闭的 Issue 或 PR，"
-                "例如：「/close owner/repo#number」或者"
-                "「/close owner/repo#number not_planned」"
+                UniMessage.text(
+                    "Issue 或 PR 信息错误！\n请重新发送要关闭的 Issue 或 PR，"
+                    "例如：「/close owner/repo#number」或者"
+                    "「/close owner/repo#number not_planned」"
+                ),
+                fallback=False,
             )
         state["owner"] = matched["owner"]
         state["repo"] = matched["repo"]
@@ -81,8 +84,12 @@ async def parse_arg(
         state["reason"] = args[1].strip() if len(args) == 2 else None
     else:
         await close.finish(
-            "请发送要关闭的 Issue 或 PR，例如："
-            "「/close owner/repo#number」或者「/close owner/repo#number not_planned」"
+            UniMessage.text(
+                "请发送要关闭的 Issue 或 PR，例如："
+                "「/close owner/repo#number」"
+                "或者「/close owner/repo#number not_planned」"
+            ),
+            fallback=False,
         )
 
 
@@ -90,10 +97,13 @@ async def parse_arg(
 async def check_reason(state: T_State):
     if (reason := state["reason"]) and reason not in ISSUE_CLOSE_REASON:
         await close.finish(
-            f"关闭原因 {reason} 错误！"
-            f"关闭原因必须是 {'/'.join(ISSUE_CLOSE_REASON)}，请重新发送\n"
-            "例如：「/close owner/repo#number」或者"
-            "「/close owner/repo#number not_planned」"
+            UniMessage.text(
+                f"关闭原因 {reason} 错误！"
+                f"关闭原因必须是 {'/'.join(ISSUE_CLOSE_REASON)}，请重新发送\n"
+                "例如：「/close owner/repo#number」或者"
+                "「/close owner/repo#number not_planned」"
+            ),
+            fallback=False,
         )
 
 
@@ -105,7 +115,6 @@ async def check_issue(state: T_State, issue: ISSUE):
 @close.handle()
 async def handle_close(
     state: T_State,
-    target_info: TARGET_INFO,
     message_info: MESSAGE_INFO,
     user: AUTHORIZED_USER,
 ):
@@ -145,31 +154,30 @@ async def handle_close(
                 )
                 message = f"已关闭 PR {owner}/{repo}#{number}"
     except ActionTimeout:
-        await close.finish("GitHub API 超时，请稍后再试")
+        await close.finish(
+            UniMessage.text("GitHub API 超时，请稍后再试"), fallback=False
+        )
     except ActionFailed as e:
         if e.response.status_code == 403:
-            await close.finish("权限不足，请尝试使用 /install 安装或刷新授权")
+            await close.finish(
+                UniMessage.text("权限不足，请尝试使用 /install 安装或刷新授权"),
+                fallback=False,
+            )
         logger.opt(exception=e).error(f"Failed while close pr: {e}")
-        await close.finish("未知错误发生，请尝试重试或联系管理员")
+        await close.finish(
+            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
+        )
     except Exception as e:
         logger.opt(exception=e).error(f"Failed while close pr: {e}")
-        await close.finish("未知错误发生，请尝试重试或联系管理员")
+        await close.finish(
+            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
+        )
 
-    match target_info.type:
-        case TargetType.QQ_USER | TargetType.QQ_GROUP:
-            result = await close.send(message)
-        case (
-            TargetType.QQ_OFFICIAL_USER
-            | TargetType.QQGUILD_USER
-            | TargetType.QQ_OFFICIAL_GROUP
-            | TargetType.QQGUILD_CHANNEL
-        ):
-            result = await close.send(message)
+    result = await UniMessage.text(message).send(fallback=False)
 
     tag = (
         PullRequestTag(owner=owner, repo=repo, number=number, is_receive=False)
         if is_pr
         else IssueTag(owner=owner, repo=repo, number=number, is_receive=False)
     )
-    if sent_message_info := extract_sent_message(target_info, result):
-        await create_message_tag(sent_message_info, tag)
+    await create_sent_message_tags(result, tag)

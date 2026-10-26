@@ -12,9 +12,13 @@ __author__ = "yanyongyu"
 from pathlib import Path
 
 import nonebot
-from nonebot import get_plugin_config
+from nonebot import require, get_plugin_config
 
 from .config import Config
+
+require("nonebot_plugin_alconna")
+require("nonebot_plugin_uninfo")
+require("nonebot_plugin_waiter")
 
 # load all github plugin config from global config
 config = get_plugin_config(Config)

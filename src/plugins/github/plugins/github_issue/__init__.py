@@ -13,34 +13,25 @@ __author__ = "yanyongyu"
 from nonebot.typing import T_State
 from nonebot import logger, on_regex
 from nonebot.plugin import PluginMetadata
+from nonebot_plugin_alconna import UniMessage
 from nonebot.adapters.github import ActionTimeout
 from playwright.async_api import Error, TimeoutError
-from nonebot.adapters.onebot.v11 import MessageSegment as QQMS
-from nonebot.adapters.qq import MessageSegment as QQOfficialMS
 
 from src.plugins.github import config
+from src.providers.platform import TARGET_INFO, MESSAGE_INFO
 from src.plugins.github.libs.renderer import issue_to_image, pr_diff_to_image
-from src.plugins.github.cache.message_tag import (
-    IssueTag,
-    PullRequestTag,
-    create_message_tag,
-)
-from src.providers.platform import (
-    TARGET_INFO,
-    MESSAGE_INFO,
-    TargetType,
-    extract_sent_message,
-)
-from src.plugins.github.helpers import (
-    NO_GITHUB_EVENT,
-    MATCH_WHEN_GROUP,
-    qqofficial_conditional_image,
-)
+from src.plugins.github.helpers import NO_GITHUB_EVENT, MATCH_WHEN_GROUP, image_message
 from src.plugins.github.dependencies import (
     ISSUE,
     BINDED_GROUP,
     STORE_REGEX_VARS,
     GITHUB_PUBLIC_CONTEXT,
+)
+from src.plugins.github.cache.message_tag import (
+    IssueTag,
+    PullRequestTag,
+    create_message_tag,
+    create_sent_message_tags,
 )
 from src.plugins.github.libs.github import (
     ISSUE_REGEX,
@@ -99,30 +90,27 @@ async def handle_issue(
         async with context() as bot:
             img = await issue_to_image(bot, issue_, highlight_comment=comment)
     except ActionTimeout:
-        await issue.finish("GitHub API 超时，请稍后再试")
+        await UniMessage.text("GitHub API 超时，请稍后再试").send(fallback=False)
+        await issue.finish()
     except TimeoutError:
-        await issue.finish("生成图片超时！请稍后再试")
+        await UniMessage.text("生成图片超时！请稍后再试").send(fallback=False)
+        await issue.finish()
     except Error:
-        await issue.finish("生成图片出错！请稍后再试")
+        await UniMessage.text("生成图片出错！请稍后再试").send(fallback=False)
+        await issue.finish()
     except Exception as e:
         logger.opt(exception=e).error(f"Failed while generating issue image: {e}")
-        await issue.finish("生成图片出错！请稍后再试")
+        await UniMessage.text("生成图片出错！请稍后再试").send(fallback=False)
+        await issue.finish()
 
     tag = (
         PullRequestTag(owner=owner, repo=repo, number=number, is_receive=False)
         if issue_.pull_request
         else IssueTag(owner=owner, repo=repo, number=number, is_receive=False)
     )
-    match target_info.type:
-        case TargetType.QQ_USER | TargetType.QQ_GROUP:
-            result = await issue.send(QQMS.image(img))
-        case TargetType.QQ_OFFICIAL_USER | TargetType.QQ_OFFICIAL_GROUP:
-            result = await issue.send(await qqofficial_conditional_image(img))
-        case TargetType.QQGUILD_USER | TargetType.QQGUILD_CHANNEL:
-            result = await issue.send(QQOfficialMS.file_image(img))
+    result = await (await image_message(img, target_info)).send(fallback=False)
 
-    if sent_message_info := extract_sent_message(target_info, result):
-        await create_message_tag(sent_message_info, tag)
+    await create_sent_message_tags(result, tag)
 
 
 pr_diff_link = on_regex(
@@ -153,26 +141,23 @@ async def handle_pr_diff(
         async with context() as bot:
             img = await pr_diff_to_image(bot, issue_)
     except ActionTimeout:
-        await pr_diff_link.finish("GitHub API 超时，请稍后再试")
+        await UniMessage.text("GitHub API 超时，请稍后再试").send(fallback=False)
+        await pr_diff_link.finish()
     except TimeoutError:
-        await pr_diff_link.finish("生成图片超时！请稍后再试")
+        await UniMessage.text("生成图片超时！请稍后再试").send(fallback=False)
+        await pr_diff_link.finish()
     except Error:
-        await pr_diff_link.finish("生成图片出错！请稍后再试")
+        await UniMessage.text("生成图片出错！请稍后再试").send(fallback=False)
+        await pr_diff_link.finish()
     except Exception as e:
         logger.opt(exception=e).error(f"Failed while generating pr diff image: {e}")
-        await pr_diff_link.finish("生成图片出错！请稍后再试")
+        await UniMessage.text("生成图片出错！请稍后再试").send(fallback=False)
+        await pr_diff_link.finish()
 
     tag = PullRequestTag(owner=owner, repo=repo, number=number, is_receive=False)
-    match target_info.type:
-        case TargetType.QQ_USER | TargetType.QQ_GROUP:
-            result = await pr_diff_link.send(QQMS.image(img))
-        case TargetType.QQ_OFFICIAL_USER | TargetType.QQ_OFFICIAL_GROUP:
-            result = await pr_diff_link.send(await qqofficial_conditional_image(img))
-        case TargetType.QQGUILD_USER | TargetType.QQGUILD_CHANNEL:
-            result = await pr_diff_link.send(QQOfficialMS.file_image(img))
+    result = await (await image_message(img, target_info)).send(fallback=False)
 
-    if sent_message_info := extract_sent_message(target_info, result):
-        await create_message_tag(sent_message_info, tag)
+    await create_sent_message_tags(result, tag)
 
 
 issue_short = on_regex(
@@ -212,25 +197,21 @@ async def handle_short(
         async with context() as bot:
             img = await issue_to_image(bot, issue_)
     except TimeoutError:
-        await issue_short.finish("生成图片超时！请尝试重试")
+        await UniMessage.text("生成图片超时！请尝试重试").send(fallback=False)
+        await issue_short.finish()
     except Error:
-        await issue_short.finish("生成图片出错！请尝试重试")
+        await UniMessage.text("生成图片出错！请尝试重试").send(fallback=False)
+        await issue_short.finish()
     except Exception as e:
         logger.opt(exception=e).error(f"Failed while generating issue image: {e}")
-        await issue_short.finish("生成图片出错！请稍后再试")
+        await UniMessage.text("生成图片出错！请稍后再试").send(fallback=False)
+        await issue_short.finish()
 
     tag = (
         PullRequestTag(owner=owner, repo=repo, number=number, is_receive=False)
         if issue_.pull_request
         else IssueTag(owner=owner, repo=repo, number=number, is_receive=False)
     )
-    match target_info.type:
-        case TargetType.QQ_USER | TargetType.QQ_GROUP:
-            result = await issue_short.send(QQMS.image(img))
-        case TargetType.QQ_OFFICIAL_USER | TargetType.QQ_OFFICIAL_GROUP:
-            result = await issue_short.send(await qqofficial_conditional_image(img))
-        case TargetType.QQGUILD_USER | TargetType.QQGUILD_CHANNEL:
-            result = await issue_short.send(QQOfficialMS.file_image(img))
+    result = await (await image_message(img, target_info)).send(fallback=False)
 
-    if sent_message_info := extract_sent_message(target_info, result):
-        await create_message_tag(sent_message_info, tag)
+    await create_sent_message_tags(result, tag)

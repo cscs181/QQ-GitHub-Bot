@@ -16,10 +16,10 @@ from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import Mapped, mapped_column
 from nonebot_plugin_orm import Model, get_session
 from sqlalchemy import Index, String, UniqueConstraint, case
-from sqlalchemy import func, select, update, distinct, bindparam
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, insert
+from sqlalchemy import func, select, update, distinct, bindparam
 
-from src.providers.platform import TargetInfo
+from src.providers.platform import TargetInfo, TargetRoute
 
 
 class SubData(TypedDict):
@@ -45,6 +45,7 @@ class Subscription(Model):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     subscriber: Mapped[dict] = mapped_column(JSONB, index=True, nullable=False)
+    route: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     owner: Mapped[str] = mapped_column(String(), nullable=False)
     repo: Mapped[str] = mapped_column(String(), nullable=False)
     event: Mapped[str] = mapped_column(String(), nullable=False)
@@ -52,7 +53,10 @@ class Subscription(Model):
 
     def to_subscriber_info(self) -> TargetInfo:
         """Convert to subscriber info"""
-        return TypeAdapter(TargetInfo).validate_python(self.subscriber)
+        info = TypeAdapter(TargetInfo).validate_python(self.subscriber)
+        if self.route is not None:
+            info.route = TargetRoute.model_validate(self.route)
+        return info
 
     @classmethod
     async def from_info(cls, info: TargetInfo) -> list[Self]:
@@ -76,6 +80,7 @@ class Subscription(Model):
             [
                 {
                     "subscriber": info.model_dump(),
+                    "route": info.route.model_dump(mode="json") if info.route else None,
                     **subscription,
                 }
                 for subscription in subsciptions
@@ -102,7 +107,11 @@ class Subscription(Model):
         )
 
         update_sql = insert_sql.on_conflict_do_update(
-            constraint=UNIQUE_SUBSCRIPTION, set_={"action": new_action}
+            constraint=UNIQUE_SUBSCRIPTION,
+            set_={
+                "action": new_action,
+                "route": func.coalesce(insert_sql.excluded.route, cls.route),
+            },
         )
         async with get_session() as session:
             await session.execute(update_sql)
@@ -138,9 +147,8 @@ class Subscription(Model):
                         select(func.array_agg(old_action_elements.column))
                         .select_from(old_action_elements)
                         .where(
-                            old_action_elements.column != func.all(
-                                bindparam("tmp_action")
-                            )
+                            old_action_elements.column
+                            != func.all(bindparam("tmp_action"))
                         )
                         .scalar_subquery()
                     ),

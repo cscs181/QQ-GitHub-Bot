@@ -12,23 +12,20 @@ __author__ = "yanyongyu"
 import re
 import secrets
 
+from nonebot import logger
 from nonebot.typing import T_State
-from nonebot.adapters import Message
-from nonebot import logger, on_command
-from nonebot.params import CommandArg
+from arclet.alconna import AllParam
 from nonebot.adapters.github import ActionFailed, ActionTimeout
-from nonebot.adapters.onebot.v11 import MessageSegment as QQMS
-from nonebot.adapters.qq import MessageSegment as QQOfficialMS
+from nonebot_plugin_alconna import Args, Alconna, Arparma, UniMessage, on_alconna
 
 from src.plugins.github import config
+from src.providers.platform import MESSAGE_INFO
 from src.plugins.github.helpers import NO_GITHUB_EVENT
 from src.plugins.github.libs.github import FULLREPO_REGEX
-from src.plugins.github.cache.message_tag import ReleaseTag, create_message_tag
-from src.providers.platform import (
-    TARGET_INFO,
-    MESSAGE_INFO,
-    TargetType,
-    extract_sent_message,
+from src.plugins.github.cache.message_tag import (
+    ReleaseTag,
+    create_message_tag,
+    create_sent_message_tags,
 )
 from src.plugins.github.dependencies import (
     REPOSITORY,
@@ -37,9 +34,13 @@ from src.plugins.github.dependencies import (
     bypass_key,
 )
 
-release = on_command(
-    "release",
-    aliases={"发布"},
+from . import REPLY_NAMESPACE
+
+release = on_alconna(
+    Alconna(
+        "{:(release|发布)}", Args["text", AllParam, None], namespace=REPLY_NAMESPACE
+    ),
+    use_cmd_start=True,
     rule=NO_GITHUB_EVENT,
     priority=config.github_command_priority,
     block=True,
@@ -50,15 +51,20 @@ release = on_command(
 async def parse_arg(
     state: T_State,
     tag: OPTIONAL_REPLY_TAG,
-    arg: Message = CommandArg(),
+    result: Arparma,
 ):
-    args = arg.extract_plain_text().strip().split(maxsplit=1)
+    argument: UniMessage | None = result.query("text")
+    text = argument.extract_plain_text().strip() if argument is not None else ""
+    args = text.split(maxsplit=1)
     # user send both repo and tag or send repo only
     if len(args) == 2 or (args and ("/" in args[0] or tag is None)):
         if not (matched := re.match(rf"^{FULLREPO_REGEX}$", args[0])):
             await release.finish(
-                f"仓库名 {args[0]} 错误！\n请重新发送正确的仓库名，"
-                "例如：「/release owner/repo」或者「/release owner/repo tag」"
+                UniMessage.text(
+                    f"仓库名 {args[0]} 错误！\n请重新发送正确的仓库名，"
+                    "例如：「/release owner/repo」或者「/release owner/repo tag」"
+                ),
+                fallback=False,
             )
         state["owner"] = matched["owner"]
         state["repo"] = matched["repo"]
@@ -72,8 +78,11 @@ async def parse_arg(
         state["from_tag"] = True
     else:
         await release.finish(
-            "请发送要查看发布的仓库全名，例如："
-            "「/release owner/repo」或者「/release owner/repo tag」"
+            UniMessage.text(
+                "请发送要查看发布的仓库全名，例如："
+                "「/release owner/repo」或者「/release owner/repo tag」"
+            ),
+            fallback=False,
         )
 
 
@@ -84,7 +93,6 @@ async def check_repo(repo: REPOSITORY): ...
 @release.handle()
 async def handle_content(
     state: T_State,
-    target_info: TARGET_INFO,
     message_info: MESSAGE_INFO,
     context: GITHUB_PUBLIC_CONTEXT,
 ):
@@ -104,18 +112,29 @@ async def handle_content(
                 )
             release_data = resp.parsed_data
     except ActionTimeout:
-        await release.finish("GitHub API 超时，请稍后再试")
+        await release.finish(
+            UniMessage.text("GitHub API 超时，请稍后再试"), fallback=False
+        )
     except ActionFailed as e:
         if e.response.status_code == 404:
             if target_tag:
-                await release.finish(f"找不到 {owner}/{repo} 的 {target_tag} 发布")
+                await release.finish(
+                    UniMessage.text(f"找不到 {owner}/{repo} 的 {target_tag} 发布"),
+                    fallback=False,
+                )
             else:
-                await release.finish(f"找不到 {owner}/{repo} 的最新发布")
+                await release.finish(
+                    UniMessage.text(f"找不到 {owner}/{repo} 的最新发布"), fallback=False
+                )
         logger.opt(exception=e).error(f"Failed while getting repo release: {e}")
-        await release.finish("未知错误发生，请尝试重试或联系管理员")
+        await release.finish(
+            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
+        )
     except Exception as e:
         logger.opt(exception=e).error(f"Failed while getting repo release: {e}")
-        await release.finish("未知错误发生，请尝试重试或联系管理员")
+        await release.finish(
+            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
+        )
 
     await create_message_tag(
         message_info,
@@ -131,19 +150,9 @@ async def handle_content(
         f"https://opengraph.githubassets.com/{secrets.token_urlsafe(16)}/"
         f"{owner}/{repo}/releases/tag/{release_data.tag_name}"
     )
-    match target_info.type:
-        case TargetType.QQ_USER | TargetType.QQ_GROUP:
-            result = await release.send(QQMS.image(image_url))
-        case (
-            TargetType.QQ_OFFICIAL_USER
-            | TargetType.QQGUILD_USER
-            | TargetType.QQ_OFFICIAL_GROUP
-            | TargetType.QQGUILD_CHANNEL
-        ):
-            result = await release.send(QQOfficialMS.image(image_url))
+    result = await UniMessage.image(url=image_url).send(fallback=False)
 
     tag = ReleaseTag(
         owner=owner, repo=repo, tag=release_data.tag_name, is_receive=False
     )
-    if sent_message_info := extract_sent_message(target_info, result):
-        await create_message_tag(sent_message_info, tag)
+    await create_sent_message_tags(result, tag)

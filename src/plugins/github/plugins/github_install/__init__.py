@@ -9,10 +9,11 @@
 
 __author__ = "yanyongyu"
 
-from nonebot import logger, on_command
+from nonebot import logger
 from nonebot.plugin import PluginMetadata
 from nonebot.adapters.github import ActionTimeout
 from githubkit.versions.latest.models import SimpleUser
+from nonebot_plugin_alconna import Alconna, Subcommand, UniMessage, on_alconna
 
 from src.plugins.github import config
 from src.providers.platform import USER_INFO
@@ -34,8 +35,9 @@ __plugin_meta__ = PluginMetadata(
 )
 
 
-install = on_command(
-    "install",
+install = on_alconna(
+    Alconna("install", Subcommand("check|检查"), Subcommand("revoke|撤销")),
+    use_cmd_start=True,
     aliases={"安装"},
     rule=NO_GITHUB_EVENT,
     priority=config.github_command_priority,
@@ -43,28 +45,27 @@ install = on_command(
 )
 
 
-@install.handle(parameterless=(RUN_WHEN_GROUP,))
+@install.assign("$main", parameterless=(RUN_WHEN_GROUP,))
 async def handle_group():
-    await install.finish("请私聊我并使用 /install 命令进行安装或管理")
-
-
-@install.handle(parameterless=(RUN_WHEN_PRIVATE,))
-async def handle_private(user_info: USER_INFO):
     await install.finish(
-        "请前往以下链接进行安装或管理：\n" + await create_install_link(user_info)
+        UniMessage.text("请私聊我并使用 /install 命令进行安装或管理"), fallback=False
     )
 
 
-install_check = on_command(
-    ("install", "check"),
-    aliases={("安装", "检查")},
-    rule=NO_GITHUB_EVENT,
-    priority=config.github_command_priority,
-    block=True,
-)
+@install.assign("$main", parameterless=(RUN_WHEN_PRIVATE,))
+async def handle_private(user_info: USER_INFO):
+    await install.finish(
+        UniMessage.text(
+            "请前往以下链接进行安装或管理：\n" + await create_install_link(user_info)
+        ),
+        fallback=False,
+    )
 
 
-@install_check.handle()
+install_check = install
+
+
+@install.assign("check")
 async def check_user_installation(installation: GITHUB_USER_INSTALLATION):
     # sourcery skip: merge-else-if-into-elif
     repo_selection = installation.repository_selection
@@ -74,37 +75,47 @@ async def check_user_installation(installation: GITHUB_USER_INSTALLATION):
         else:
             gh_user = account.name or account.slug
         if repo_selection == "selected":
-            await install_check.finish(f"{gh_user} 已安装 GitHub APP 并授权了部分仓库")
+            await install_check.finish(
+                UniMessage.text(f"{gh_user} 已安装 GitHub APP 并授权了部分仓库"),
+                fallback=False,
+            )
         else:
-            await install_check.finish(f"{gh_user} 已安装 GitHub APP 并授权了所有仓库")
+            await install_check.finish(
+                UniMessage.text(f"{gh_user} 已安装 GitHub APP 并授权了所有仓库"),
+                fallback=False,
+            )
     else:
         if repo_selection == "selected":
-            await install_check.finish("你已安装 GitHub APP 并授权了部分仓库")
+            await install_check.finish(
+                UniMessage.text("你已安装 GitHub APP 并授权了部分仓库"), fallback=False
+            )
         else:
-            await install_check.finish("你已安装 GitHub APP 并授权了所有仓库")
+            await install_check.finish(
+                UniMessage.text("你已安装 GitHub APP 并授权了所有仓库"), fallback=False
+            )
 
 
-install_revoke = on_command(
-    ("install", "revoke"),
-    aliases={("安装", "撤销")},
-    rule=NO_GITHUB_EVENT,
-    priority=config.github_command_priority,
-    block=True,
-)
+install_revoke = install
 
 
-@install_revoke.handle()
+@install.assign("revoke")
 async def revoke_user(installation: GITHUB_USER_INSTALLATION):
     bot = get_github_bot()
 
     try:
         await bot.rest.apps.async_delete_installation(installation_id=installation.id)
     except ActionTimeout:
-        await install_revoke.finish("GitHub API 超时，请稍后再试")
+        await install_revoke.finish(
+            UniMessage.text("GitHub API 超时，请稍后再试"), fallback=False
+        )
     except Exception as e:
         logger.opt(exception=e).error(
             f"Failed while deleting installation in installation revoke: {e}"
         )
-        await install_revoke.finish("未知错误发生，请尝试重试或联系管理员")
+        await install_revoke.finish(
+            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
+        )
 
-    await install_revoke.finish("已移除 GitHub APP 集成")
+    await install_revoke.finish(
+        UniMessage.text("已移除 GitHub APP 集成"), fallback=False
+    )

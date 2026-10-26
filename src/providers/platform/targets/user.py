@@ -20,9 +20,7 @@ from ._base import TargetType, BaseTargetInfo
 class BaseUserInfo(abc.ABC, BaseTargetInfo):
     """User entity."""
 
-    type: Literal[
-        TargetType.QQ_USER, TargetType.QQ_OFFICIAL_USER, TargetType.QQGUILD_USER
-    ]
+    type: TargetType
 
     @property
     @abc.abstractmethod
@@ -64,6 +62,21 @@ class QQGuildUserInfo(BaseUserInfo):
         return self.qqguild_user_id
 
 
+class PlatformUserInfo(BaseUserInfo):
+    """A user in a bot-scoped platform namespace."""
+
+    type: Literal[TargetType.PLATFORM_USER]
+    scope: str
+    platform: str | None
+    bot_id: str
+    platform_user_id: str
+
+    @property
+    def user_id(self) -> str:
+        return self.platform_user_id
+
+
 UserInfo: TypeAlias = Annotated[
-    QQUserInfo | QQOfficialUserInfo | QQGuildUserInfo, Field(discriminator="type")
+    QQUserInfo | QQOfficialUserInfo | QQGuildUserInfo | PlatformUserInfo,
+    Field(discriminator="type"),
 ]

@@ -12,6 +12,7 @@ __author__ = "yanyongyu"
 from typing import Literal, Annotated, TypeAlias
 
 from pydantic import Field
+from nonebot_plugin_uninfo import SceneType
 
 from ._base import TargetType, BaseTargetInfo
 
@@ -19,9 +20,7 @@ from ._base import TargetType, BaseTargetInfo
 class BaseGroupInfo(BaseTargetInfo):
     """Group entity."""
 
-    type: Literal[
-        TargetType.QQ_GROUP, TargetType.QQ_OFFICIAL_GROUP, TargetType.QQGUILD_CHANNEL
-    ]
+    type: TargetType
 
 
 class QQGroupInfo(BaseGroupInfo):
@@ -46,6 +45,19 @@ class QQGuildChannelInfo(BaseGroupInfo):
     qq_channel_id: str
 
 
+class PlatformGroupInfo(BaseGroupInfo):
+    """A group or channel in a bot-scoped platform namespace."""
+
+    type: Literal[TargetType.PLATFORM_GROUP]
+    scope: str
+    platform: str | None
+    bot_id: str
+    scene_type: SceneType
+    scene_id: str
+    parent_id: str = ""
+
+
 GroupInfo: TypeAlias = Annotated[
-    QQGroupInfo | QQOfficialGroupInfo | QQGuildChannelInfo, Field(discriminator="type")
+    QQGroupInfo | QQOfficialGroupInfo | QQGuildChannelInfo | PlatformGroupInfo,
+    Field(discriminator="type"),
 ]

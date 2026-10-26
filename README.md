@@ -46,7 +46,10 @@ _✨ GitHub Bot for QQ ✨_
 
 ## 简介
 
-在 QQ 内 **订阅**, **查看**, **处理** GitHub Issue and Pull Request 。
+在 QQ、Telegram、Discord 等聊天平台内 **订阅**、**查看**、**处理** GitHub Issue 和 Pull Request。
+
+命令与消息使用 Alconna，用户、群组和频道信息使用 Uninfo，多轮输入使用 Waiter。
+实际可用功能取决于所接入适配器及平台权限，见下方跨平台接入说明。
 
 ## 功能简介
 
@@ -90,6 +93,50 @@ _✨ GitHub Bot for QQ ✨_
 |        Star         |           star、unstar 仓库           |
 |        Push         |          push commit 到仓库           |
 |       Release       |  创建、修改、发布等 Release 相关操作  |
+
+## 跨平台接入
+
+默认仍启用 QQ 官方和 OneBot V11，现有命令、中文别名及链接自动识别保持可用。
+GitHub 适配器负责 GitHub API 和 Webhook，不受聊天适配器配置影响。
+
+其他平台需要安装对应的 NoneBot 适配器，并在 `.env` 中指定 `CHAT_ADAPTERS`。
+例如接入 Telegram 和 Discord：
+
+```bash
+poetry add nonebot-adapter-telegram nonebot-adapter-discord
+```
+
+```dotenv
+CHAT_ADAPTERS=["nonebot.adapters.telegram","nonebot.adapters.discord"]
+```
+
+随后按对应适配器文档配置机器人账号、连接方式和权限：
+[Telegram](https://github.com/nonebot/adapter-telegram)、
+[Discord](https://github.com/nonebot/adapter-discord)。
+`CHAT_ADAPTERS` 会替换默认列表；需要同时接入 QQ 时，将
+`nonebot.adapters.qq`、`nonebot.adapters.onebot.v11` 也加入列表。
+Docker 部署需在添加适配器依赖后自行构建镜像；仅修改配置不会为已有镜像安装适配器。
+
+跨平台能力以 [Alconna 支持矩阵](https://github.com/nonebot/plugin-alconna#支持情况)
+和 [Uninfo 支持列表](https://github.com/RF-Tar-Railt/nonebot-plugin-uninfo#支持的-adapter)
+为准，二者支持范围并不完全相同：
+
+- 查询和操作 GitHub 需要能识别用户与当前会话；绑定仓库、群内订阅需要可确认的管理员权限或超级用户权限。
+- 图片和引用能力由平台决定，不支持图片时不会将图片占位符当作成功结果；没有引用能力的平台仍可使用显式仓库、Issue/PR 参数。
+- Webhook 订阅需要平台允许主动发送；统一接口不能绕过平台的推送许可、频率和时限。
+- 各平台账号分别授权 GitHub，不按相同昵称或数字 ID 自动关联账号。
+
+入口关闭了 Uninfo 0.11.2 的跨事件缓存：该版本缓存键缺少机器人账号，会在多账号下复用错误身份。
+同一事件内仍复用 NoneBot 的依赖缓存。锁定版本中的私聊目标兼容修正由平台层集中处理。
+
+### 现有数据升级
+
+旧 QQ 用户授权、群仓库绑定和订阅身份编码保持不变，无需重新授权或重新订阅。
+升级前备份 PostgreSQL，并按原有数据库迁移流程执行 `prestart.sh`；
+新迁移为订阅增加独立的投递路由字段，不修改原订阅身份。
+新建或重新订阅时记录接收订阅的机器人账号和目标，重启后按该路由投递。
+旧订阅没有账号路由时，只有唯一匹配的在线机器人才能投递；存在多个候选账号时会明确报错，
+不会随机选择账号。多账号部署应由相应账号在原会话重新执行订阅以补全路由。
 
 ## 部署
 
@@ -217,3 +264,14 @@ _✨ GitHub Bot for QQ ✨_
 修改 `.env.dev` 文件中的部分配置项，然后执行 `python bot.py` 即可。
 
 如需连接到 Redis 或 Postgres 数据库调试，请确保 VSCode 已正确映射端口 (必要时可以重新映射 6379、5432 端口)，使用本地工具远程连接即可。
+
+### 回归测试
+
+```bash
+poetry run pytest
+```
+
+数据库迁移和消息缓存测试需要独立的 PostgreSQL 与 Redis。设置 `TEST_DATABASE_URL`、
+`TEST_REDIS_PORT` 后运行测试；未设置时这些用例会明确跳过。不要指定生产服务：
+数据库用例会创建并删除 `user`、`group`、`subscription` 表。
+CI 在 Python 3.11、3.12 下使用独立服务执行完整回归。

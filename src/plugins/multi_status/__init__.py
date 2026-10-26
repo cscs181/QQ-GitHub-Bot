@@ -16,6 +16,7 @@ from nonebot.matcher import Matcher
 
 require("nonebot_plugin_status")
 
+from nonebot_plugin_alconna import UniMessage
 from nonebot_plugin_status import status_config
 
 from .data_source import get_all_status
@@ -23,7 +24,8 @@ from .data_source import get_all_status
 
 async def server_status(matcher: Matcher):
     """Multi pod status matcher handler"""
-    await matcher.finish(message=await get_all_status())
+    await UniMessage.text(await get_all_status()).send(fallback=False)
+    await matcher.finish()
 
 
 if not status_config.server_status_enabled:

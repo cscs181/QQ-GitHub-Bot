@@ -9,7 +9,18 @@
 
 __author__ = "yanyongyu"
 
+from arclet.alconna import namespace
 from nonebot.plugin import PluginMetadata
+from arclet.alconna.argv import set_namespace_argv_type
+
+# These commands consume free text; built-in options must not steal comment bodies.
+with namespace("github_reply") as REPLY_NAMESPACE:
+    REPLY_NAMESPACE.disable_builtin_options = {"help", "shortcut", "completion"}
+
+from src.plugins.github.argv import PreservingMessageArgv
+
+set_namespace_argv_type(REPLY_NAMESPACE.name, PreservingMessageArgv)
+
 
 __plugin_meta__ = PluginMetadata(
     "GitHub 消息快捷命令",
