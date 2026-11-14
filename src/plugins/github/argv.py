@@ -1,5 +1,6 @@
 """Preserve free-text arguments when Alconna reads and rolls back a token."""
 
+from arclet.alconna import Arg
 from arclet.alconna.argv import argv_config
 from nonebot_plugin_alconna.uniseg import Segment
 from nonebot_plugin_alconna.argv import MessageArgv, converter
@@ -28,6 +29,14 @@ class PreservingMessageArgv(MessageArgv):
         original = self.raw_data[index]
         separator = self._sep
         result = super().next(separate, move)
+        if (
+            isinstance(self.current_node, Arg)
+            and self.current_node.value.alias == "*"
+            and result == ("", True)
+            and isinstance(original, str)
+        ):
+            # AllParam must reach rollback even when its first quoted token is empty.
+            result = (original, True)
         self._rollback_state = (index, original, separator, result[0])
         return result
 

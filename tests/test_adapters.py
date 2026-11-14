@@ -1,5 +1,6 @@
 from urllib.parse import parse_qs, urlparse
 
+import pytest
 import nonebot
 
 
@@ -194,6 +195,87 @@ async def test_waiter_ignores_other_bot_scene_and_user_then_cancels(monkeypatch)
         if not task.done():
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
+
+
+@pytest.mark.parametrize("cancel", [True, False], ids=["cancel", "timeout"])
+async def test_qq_waiter_continuation_uses_latest_message(monkeypatch, cancel):
+    import asyncio
+    from functools import partialmethod
+
+    from nonebot import on_command
+    from nonebot.typing import T_State
+    from nonebot.message import handle_event
+    from nonebot_plugin_uninfo import Uninfo
+    from nonebot_plugin_waiter import Waiter
+    from nonebot.adapters.qq import Bot, Adapter
+    from nonebot.matcher import Matcher, matchers
+    from nonebot_plugin_alconna import UniMessage
+    from nonebot.adapters.qq.config import BotInfo
+    from nonebot.adapters.qq.event import C2CMessageCreateEvent
+
+    from src.plugins.github.dependencies.cancellation import wait_for_text
+
+    monkeypatch.setattr(Waiter, "wait", partialmethod(Waiter.wait, timeout=1))
+
+    command = on_command("waiter_probe", block=True)
+
+    @command.handle()
+    async def receive(session: Uninfo, matcher: Matcher, state: T_State):
+        await UniMessage.text("请输入").send(fallback=False)
+        state["text"] = await wait_for_text(session, matcher)
+
+    @command.handle()
+    async def respond(session: Uninfo, matcher: Matcher, state: T_State):
+        await UniMessage.text(state["text"]).send(fallback=False)
+        await wait_for_text(session, matcher)
+
+    adapter = nonebot.get_adapter(Adapter)
+    bot = Bot(adapter, "1003", BotInfo(id="1003", secret="migration-test"))
+    output_seen = asyncio.Queue()
+    calls = []
+
+    async def wire(current, api, **data):
+        assert api == "post_c2c_messages"
+        assert data["openid"] == "42"
+        calls.append((data["content"], data["msg_id"], data["msg_seq"]))
+        output_seen.put_nowait(None)
+        return {"id": str(90000 + len(calls))}
+
+    monkeypatch.setattr(adapter, "_call_api", wire)
+    events = [
+        C2CMessageCreateEvent.model_validate(
+            {
+                "id": message_id,
+                "content": text,
+                "timestamp": "2026-10-26T00:00:00Z",
+                "author": {"id": "42", "user_openid": "42"},
+            }
+        )
+        for message_id, text in (
+            ("701", "/waiter_probe"),
+            ("702", "继续"),
+            ("703", "取消"),
+        )
+    ]
+    task = asyncio.create_task(handle_event(bot, events[0]))
+    try:
+        await asyncio.wait_for(output_seen.get(), timeout=5)
+        await handle_event(bot, events[1])
+        await asyncio.wait_for(output_seen.get(), timeout=5)
+        if cancel:
+            await handle_event(bot, events[2])
+        await asyncio.wait_for(task, timeout=5)
+        assert calls == [
+            ("请输入", "701", 1),
+            ("继续", "702", 1),
+            ("已取消", "703", 1) if cancel else ("等待超时，已取消", "702", 2),
+        ]
+        assert not matchers[0]
+    finally:
+        if not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+        command.destroy()
 
 
 def test_onebot_temporary_private_target_is_not_source_group():

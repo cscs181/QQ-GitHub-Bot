@@ -43,6 +43,9 @@ async def test_merge_alias_preserves_operation(command, expected):
         "first  second",
         '"hello world"\nnext',
         "'hello world'  next",
+        '""',
+        '"" next',
+        "'' next",
     ],
 )
 async def test_reply_comment_keeps_entire_multiline_body(body):
@@ -157,6 +160,9 @@ async def test_help_option_inside_comment_is_literal_body():
         ("/搜索仓库 user", "repo", "user"),
         ("/搜索代码 repo", "code", "repo"),
         ("/搜索 code", "repo", "code"),
+        ("/搜索 不支持", "repo", "不支持"),
+        ("/搜索 取消", "repo", "取消"),
+        ("/search repo 取消", "repo", "取消"),
     ],
 )
 async def test_search_dispatch_preserves_subcommand_and_query(text, kind, query):

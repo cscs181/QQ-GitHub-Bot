@@ -22,8 +22,8 @@ from nonebot_plugin_alconna import (
 from src.plugins.github import config
 from src.plugins.github.helpers import NO_GITHUB_EVENT
 from src.plugins.github.argv import PreservingMessageArgv
+from src.plugins.github.dependencies.cancellation import wait_for_text
 from src.plugins.github.dependencies import AUTHORIZED_USER, GITHUB_PUBLIC_CONTEXT
-from src.plugins.github.dependencies.cancellation import wait_for_text, is_cancellation
 
 __plugin_meta__ = PluginMetadata(
     "GitHub 搜索",
@@ -95,8 +95,6 @@ async def parse_query(
     while True:
         if not query:
             query = await wait_for_text(session, matcher)
-        if is_cancellation(query):
-            await search.finish(UniMessage.text("已取消"), fallback=False)
         if query:
             break
         await UniMessage.text(

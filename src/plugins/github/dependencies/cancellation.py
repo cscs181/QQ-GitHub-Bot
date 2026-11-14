@@ -11,10 +11,10 @@ __author__ = "yanyongyu"
 
 import re
 
-from nonebot.matcher import Matcher
 from nonebot_plugin_waiter import waiter
 from nonebot.adapters import Event, Message
 from nonebot_plugin_alconna import UniMessage
+from nonebot.matcher import Matcher, current_event
 from nonebot_plugin_uninfo import Scene, Uninfo, Session
 
 CHINESE_CANCELLATION_WORDS = {"算", "别", "不", "停", "取消"}
@@ -36,7 +36,7 @@ async def wait_for_text(session: Session, matcher: Matcher) -> str:
     """Wait for this bot, scene and user; handle cancellation and timeout."""
 
     @waiter(["message"], matcher=matcher, keep_session=True)
-    async def receive(event: Event, current: Uninfo) -> str | None:
+    async def receive(event: Event, current: Uninfo) -> Event | None:
         if (
             current.basic != session.basic
             or current.platform != session.platform
@@ -55,12 +55,15 @@ async def wait_for_text(session: Session, matcher: Matcher) -> str:
             original_scene = original_scene.parent
         if current_scene is not None or original_scene is not None:
             return None
-        return event.get_plaintext().strip()
+        return event
 
-    text = await receive.wait()
-    if text is None:
+    event = await receive.wait()
+    if event is None:
         await UniMessage.text("等待超时，已取消").send(fallback=False)
         await matcher.finish()
+    # Resume sending in this task with the latest accepted input event.
+    current_event.set(event)
+    text = event.get_plaintext().strip()
     if is_cancellation(text):
         await UniMessage.text("已取消").send(fallback=False)
         await matcher.finish()
