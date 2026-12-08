@@ -81,15 +81,13 @@ class Subscription(Model):
 
         info = cast(TargetInfo, info)
 
-        insert_sql = insert(cls).values(
-            [
-                {
-                    "subscriber": info.model_dump(),
-                    **subscription,
-                }
-                for subscription in subsciptions
-            ]
-        )
+        insert_sql = insert(cls).values([
+            {
+                "subscriber": info.model_dump(),
+                **subscription,
+            }
+            for subscription in subsciptions
+        ])
 
         # create new actions
         merge_action = insert_sql.excluded.action + cls.action
@@ -184,7 +182,8 @@ class Subscription(Model):
         info = cast(TargetInfo, info)
 
         clear_sql = (
-            update(cls).where(
+            update(cls)
+            .where(
                 cls.subscriber == info.model_dump(),
                 cls.owner == owner,
                 cls.repo == repo,
