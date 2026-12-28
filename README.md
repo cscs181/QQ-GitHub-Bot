@@ -127,7 +127,7 @@ Docker 部署需在添加适配器依赖后自行构建镜像；仅修改配置�
 - 各平台账号分别授权 GitHub，不按相同昵称或数字 ID 自动关联账号。
 
 当前暂用包含 [Uninfo PR #50](https://github.com/RF-Tar-Railt/nonebot-plugin-uninfo/pull/50) 的 fork，
-按机器人账号隔离会话。默认缓存 300 秒，群成员权限变更最多延迟 5 分钟生效。
+按机器人账号隔离会话，Discord 消息还会区分频道。默认缓存 300 秒，群成员权限变更最多延迟 5 分钟生效。
 
 Discord 主动私信和引用消息使用包含 [PR #156](https://github.com/nonebot/plugin-alconna/pull/156)
 和 [PR #163](https://github.com/nonebot/plugin-alconna/pull/163) 的 `nonebot-plugin-alconna` fork。

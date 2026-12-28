@@ -1873,8 +1873,8 @@ nonebot2 = ">=2.5.0"
 [package.source]
 type = "git"
 url = "https://github.com/shoucandanghehe/nonebot-plugin-uninfo.git"
-reference = "8ed770a3cb70797e0cc6bd12976ea1ae5093988b"
-resolved_reference = "8ed770a3cb70797e0cc6bd12976ea1ae5093988b"
+reference = "a31a555b0dbbfbd1edf0d6890df1a0e48ba4c72f"
+resolved_reference = "a31a555b0dbbfbd1edf0d6890df1a0e48ba4c72f"
 
 [[package]]
 name = "nonebot-plugin-waiter"
@@ -3555,4 +3555,4 @@ type = ["pytest-mypy (>=1.0.1) ; platform_python_implementation != \"PyPy\""]
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.11"
-content-hash = "14ddaf8502a974e2a82705a584f4ddaeaee51d333f0a64ff7f8ff91d943a1673"
+content-hash = "a6cd62c18b6f801fd7e9b94cd1895be068bbd2b4efaf94d2117352f8d94bf731"
