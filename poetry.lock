@@ -1752,19 +1752,23 @@ description = "Alconna Adapter for Nonebot"
 optional = false
 python-versions = ">=3.10"
 groups = ["main"]
-files = [
-    {file = "nonebot_plugin_alconna-0.62.1-py3-none-any.whl", hash = "sha256:5258eb215e778e5bb8e85aa3932752f91b7c8721e03a590e0d8f307d078b8e27"},
-    {file = "nonebot_plugin_alconna-0.62.1.tar.gz", hash = "sha256:09d57f94a2d391dbd0f4231ff3de22d616cf24085ce889cb4c03fd173a29fb2a"},
-]
+files = []
+develop = false
 
 [package.dependencies]
-arclet-alconna = ">=1.8.44"
+arclet-alconna = ">=1.8.44,<2.0.0a0"
 arclet-alconna-tools = ">=0.7.12"
 importlib-metadata = ">=9.0.0"
 nepattern = ">=0.7.8"
 nonebot-plugin-waiter = ">=0.8.1"
 nonebot2 = ">=2.5.0"
 tarina = ">=0.7.5"
+
+[package.source]
+type = "git"
+url = "https://github.com/shoucandanghehe/plugin-alconna.git"
+reference = "d3edd78135ca0478e7a7eddc1c7dd004fb066bb9"
+resolved_reference = "d3edd78135ca0478e7a7eddc1c7dd004fb066bb9"
 
 [[package]]
 name = "nonebot-plugin-localstore"
@@ -3551,4 +3555,4 @@ type = ["pytest-mypy (>=1.0.1) ; platform_python_implementation != \"PyPy\""]
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.11"
-content-hash = "a65734a9c3ef6e38d035c20595f668b84dbc8cfa70b3948f7cc9866d3c07c024"
+content-hash = "14ddaf8502a974e2a82705a584f4ddaeaee51d333f0a64ff7f8ff91d943a1673"
