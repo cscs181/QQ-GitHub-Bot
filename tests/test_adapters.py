@@ -4,14 +4,18 @@ import pytest
 import nonebot
 
 
-def telegram_event(text, *, chat=42, user=42, message=101):
+def telegram_event(text, *, chat=None, user=42, message=101):
     from nonebot.adapters.telegram.event import MessageEvent
 
     return MessageEvent.parse_event(
         {
             "message_id": message,
             "date": 1700000000,
-            "chat": {"id": chat, "type": "private", "first_name": "Test"},
+            "chat": (
+                {"id": user, "type": "private", "first_name": "Test"}
+                if chat is None
+                else {"id": chat, "type": "group", "title": "Test"}
+            ),
             "from": {"id": user, "is_bot": False, "first_name": "Test"},
             "text": text,
         }
@@ -165,6 +169,11 @@ async def test_waiter_ignores_other_bot_scene_and_user_then_cancels(monkeypatch)
     async def wire(current, api, **data):
         if api == "get_user_profile_photos":
             return {"total_count": 0, "photos": []}
+        if api == "get_chat_member":
+            return {
+                "status": "member",
+                "user": {"id": data["user_id"], "is_bot": False, "first_name": "Test"},
+            }
         assert api == "send_message"
         outputs.append(data["text"])
         if "搜索" in data["text"]:
@@ -172,22 +181,24 @@ async def test_waiter_ignores_other_bot_scene_and_user_then_cancels(monkeypatch)
         return {
             "message_id": 90301,
             "date": 1700000000,
-            "chat": {"id": data["chat_id"], "type": "private", "first_name": "Test"},
+            "chat": {"id": data["chat_id"], "type": "group", "title": "Test"},
             "text": data["text"],
         }
 
     monkeypatch.setattr(adapter, "_call_api", wire)
     task = asyncio.create_task(
-        handle_event(bot, telegram_event("/search", message=301))
+        handle_event(bot, telegram_event("/search", chat=-100, message=301))
     )
     try:
         await asyncio.wait_for(prompt_seen.wait(), timeout=5)
-        await handle_event(other, telegram_event("wrong bot", message=302))
-        await handle_event(bot, telegram_event("wrong scene", chat=43, message=303))
-        await handle_event(bot, telegram_event("wrong user", user=43, message=304))
+        await handle_event(other, telegram_event("wrong bot", chat=-100, message=302))
+        await handle_event(bot, telegram_event("wrong scene", chat=-101, message=303))
+        await handle_event(
+            bot, telegram_event("wrong user", chat=-100, user=43, message=304)
+        )
         assert not task.done()
         assert outputs == ["请发送想要搜索的仓库"]
-        await handle_event(bot, telegram_event("取消", message=305))
+        await handle_event(bot, telegram_event("取消", chat=-100, message=305))
         await asyncio.wait_for(task, timeout=5)
         assert outputs == ["请发送想要搜索的仓库", "已取消"]
         assert not matchers[0]
@@ -335,7 +346,7 @@ async def test_group_permission_denies_unknown_role_and_accepts_native_admin(
         if api == "get_group_info":
             return {"group_id": 100, "group_name": "Test"}
         assert api == "get_group_member_info"
-        return {"user_id": 42, "nickname": "Test", "sex": "unknown"}
+        return {"user_id": data["user_id"], "nickname": "Test", "sex": "unknown"}
 
     monkeypatch.setattr(adapter, "_call_api", wire)
     base = {
@@ -357,7 +368,8 @@ async def test_group_permission_denies_unknown_role_and_accepts_native_admin(
     admin = GroupMessageEvent.model_validate(
         {
             **base,
-            "sender": {**base["sender"], "role": "admin"},
+            "user_id": 43,
+            "sender": {"user_id": 43, "nickname": "Admin", "role": "admin"},
         }
     )
     assert await GROUP_SUPERPERM(bot, unknown) is False

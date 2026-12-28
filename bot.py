@@ -27,8 +27,7 @@ class Config(BaseModel):
     )
 
 
-# Check group permissions against the current event, not a cached member role.
-nonebot.init(uninfo_cache=False)
+nonebot.init()
 app = nonebot.get_asgi()
 
 driver = nonebot.get_driver()

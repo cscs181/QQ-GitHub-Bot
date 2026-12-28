@@ -15,7 +15,6 @@ def pytest_configure(config: pytest.Config):
         "driver": "~fastapi+~httpx+~websockets",
         "log_level": "WARNING",
         "command_start": {"/"},
-        "uninfo_cache": False,
         "sqlalchemy_database_url": os.environ.get(
             "TEST_DATABASE_URL",
             "postgresql+asyncpg://migration:migration@127.0.0.1/migration",
