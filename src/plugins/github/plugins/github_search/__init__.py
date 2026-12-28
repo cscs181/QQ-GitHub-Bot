@@ -7,7 +7,6 @@ from nonebot.adapters import Bot, Event
 from nonebot_plugin_uninfo import Uninfo
 from nonebot.plugin import PluginMetadata
 from arclet.alconna import AllParam, namespace
-from arclet.alconna.argv import set_namespace_argv_type
 from nonebot.adapters.github import ActionFailed, ActionTimeout
 from nonebot_plugin_alconna import (
     Args,
@@ -21,7 +20,6 @@ from nonebot_plugin_alconna import (
 
 from src.plugins.github import config
 from src.plugins.github.helpers import NO_GITHUB_EVENT
-from src.plugins.github.argv import PreservingMessageArgv
 from src.plugins.github.dependencies.cancellation import wait_for_text
 from src.plugins.github.dependencies import AUTHORIZED_USER, GITHUB_PUBLIC_CONTEXT
 
@@ -35,8 +33,6 @@ __plugin_meta__ = PluginMetadata(
 
 with namespace("github_search") as SEARCH_NAMESPACE:
     SEARCH_NAMESPACE.disable_builtin_options = {"help", "shortcut", "completion"}
-
-set_namespace_argv_type(SEARCH_NAMESPACE.name, PreservingMessageArgv)
 
 search_command = Alconna(
     "{command:search}",

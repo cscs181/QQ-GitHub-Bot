@@ -17,6 +17,8 @@ playwright = "^1.17.2"
 mdit-py-emoji = "^0.1.0"
 nonebot-plugin-orm = "^0.7.0"
 nonebot-plugin-alconna = "^0.62.1"
+# Preserve AllParam input until ArcletProject/Alconna#110 is released.
+arclet-alconna = { git = "https://github.com/shoucandanghehe/Alconna.git", rev = "aa930bd66b4d6fde7df029639a8cac3b6434029f" }
 nonebot-plugin-uninfo = "^0.11.2"
 nonebot-plugin-waiter = "^0.8.1"
 nonebot-adapter-qq = "^1.7.2"
