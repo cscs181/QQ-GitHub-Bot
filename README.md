@@ -126,8 +126,8 @@ Docker 部署需在添加适配器依赖后自行构建镜像；仅修改配置�
 - Webhook 订阅需要平台允许主动发送；统一接口不能绕过平台的推送许可、频率和时限。
 - 各平台账号分别授权 GitHub，不按相同昵称或数字 ID 自动关联账号。
 
-入口关闭了 Uninfo 0.11.2 的跨事件缓存：该版本缓存键缺少机器人账号，会在多账号下复用错误身份。
-同一事件内仍复用 NoneBot 的依赖缓存。
+当前暂用包含 [Uninfo PR #50](https://github.com/RF-Tar-Railt/nonebot-plugin-uninfo/pull/50) 的 fork，
+按机器人账号隔离会话。为让群成员权限变更及时生效，Bot 关闭了跨事件缓存，同一事件内仍复用依赖。
 
 当前锁定版本有两处私信限制：Alconna 0.62.1 向 Discord 私信主动推送时可能误用频道 ID
 创建私聊（[上游修复](https://github.com/nonebot/plugin-alconna/pull/156)）；

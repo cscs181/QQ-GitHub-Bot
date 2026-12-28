@@ -1859,14 +1859,18 @@ description = "Universal Information Model for Nonebot2"
 optional = false
 python-versions = ">=3.10"
 groups = ["main"]
-files = [
-    {file = "nonebot_plugin_uninfo-0.11.2-py3-none-any.whl", hash = "sha256:47a42e16247649986affedc9c649d57a12d026b19f4d9c0c22829b4a585411a4"},
-    {file = "nonebot_plugin_uninfo-0.11.2.tar.gz", hash = "sha256:fd649a293f7a6b727e5ee31af0984285fc4af0cea876a60006c393908b1cf918"},
-]
+files = []
+develop = false
 
 [package.dependencies]
 importlib-metadata = ">=7.2.1"
 nonebot2 = ">=2.5.0"
+
+[package.source]
+type = "git"
+url = "https://github.com/shoucandanghehe/nonebot-plugin-uninfo.git"
+reference = "8ed770a3cb70797e0cc6bd12976ea1ae5093988b"
+resolved_reference = "8ed770a3cb70797e0cc6bd12976ea1ae5093988b"
 
 [[package]]
 name = "nonebot-plugin-waiter"
@@ -3547,4 +3551,4 @@ type = ["pytest-mypy (>=1.0.1) ; platform_python_implementation != \"PyPy\""]
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.11"
-content-hash = "2b5f9b7e7099fa34d3769fedc8f5e06f09949665f46b88fbf8b8e7d1c7ef942d"
+content-hash = "a65734a9c3ef6e38d035c20595f668b84dbc8cfa70b3948f7cc9866d3c07c024"

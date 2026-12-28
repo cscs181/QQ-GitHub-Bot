@@ -27,7 +27,7 @@ class Config(BaseModel):
     )
 
 
-# Uninfo 0.11.2 caches sessions without the bot ID; disable cross-event caching.
+# Check group permissions against the current event, not a cached member role.
 nonebot.init(uninfo_cache=False)
 app = nonebot.get_asgi()
 
