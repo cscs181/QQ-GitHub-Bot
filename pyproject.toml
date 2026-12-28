@@ -16,8 +16,8 @@ asyncpg = "^0.29.0"
 playwright = "^1.17.2"
 mdit-py-emoji = "^0.1.0"
 nonebot-plugin-orm = "^0.7.0"
-# Normalize Discord reply IDs until nonebot/plugin-alconna#163 is released.
-nonebot-plugin-alconna = { git = "https://github.com/shoucandanghehe/plugin-alconna.git", rev = "d3edd78135ca0478e7a7eddc1c7dd004fb066bb9" }
+# Keep Discord reply IDs and event-scoped caching until nonebot/plugin-alconna#163 and #164 are released.
+nonebot-plugin-alconna = { git = "https://github.com/shoucandanghehe/plugin-alconna.git", rev = "8f619866117067435726f4a7ae48d81406c7ad77" }
 # Preserve AllParam input until ArcletProject/Alconna#110 is released.
 arclet-alconna = { git = "https://github.com/shoucandanghehe/Alconna.git", rev = "aa930bd66b4d6fde7df029639a8cac3b6434029f" }
 # Isolate sessions by bot and Discord channel until RF-Tar-Railt/nonebot-plugin-uninfo#50 is released.

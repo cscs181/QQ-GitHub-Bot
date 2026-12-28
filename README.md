@@ -129,8 +129,9 @@ Docker 部署需在添加适配器依赖后自行构建镜像；仅修改配置�
 当前暂用包含 [Uninfo PR #50](https://github.com/RF-Tar-Railt/nonebot-plugin-uninfo/pull/50) 的 fork，
 按机器人账号隔离会话，Discord 消息还会区分频道。默认缓存 300 秒，群成员权限变更最多延迟 5 分钟生效。
 
-Discord 主动私信和引用消息使用包含 [PR #156](https://github.com/nonebot/plugin-alconna/pull/156)
-和 [PR #163](https://github.com/nonebot/plugin-alconna/pull/163) 的 `nonebot-plugin-alconna` fork。
+当前锁定的 `nonebot-plugin-alconna` fork 包含 Discord [主动私信](https://github.com/nonebot/plugin-alconna/pull/156)
+和[引用消息](https://github.com/nonebot/plugin-alconna/pull/163)修复。
+[消息转换缓存](https://github.com/nonebot/plugin-alconna/pull/164)仅在同一次事件处理期间共享，避免不同会话的同号消息互相影响。
 
 当前锁定的 Uninfo 获取频道信息失败时会把 QQ 频道私信识别为普通频道
 （[上游 PR](https://github.com/RF-Tar-Railt/nonebot-plugin-uninfo/pull/49)）。
