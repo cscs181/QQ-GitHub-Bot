@@ -20,7 +20,6 @@ from nonebot_plugin_uninfo import Session, UniSession
 from nonebot_plugin_alconna.uniseg.tools import reply_fetch
 from nonebot_plugin_alconna import Target, get_target, get_message_id
 
-from . import compat as compat
 from .targets import QQUserInfo
 from .targets import QQGroupInfo
 from .targets import UserInfo as UserInfo
