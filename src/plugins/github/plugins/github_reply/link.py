@@ -10,12 +10,9 @@
 __author__ = "yanyongyu"
 
 
-from arclet.alconna import AllParam
-from nonebot_plugin_alconna import Args, Alconna, UniMessage, on_alconna
+from nonebot_plugin_alconna import UniMessage
 
-from src.plugins.github import config
 from src.providers.platform import MESSAGE_INFO
-from src.plugins.github.helpers import NO_GITHUB_EVENT
 from src.plugins.github.dependencies import REPLY_TAG, OPTIONAL_REPLY_TAG
 from src.plugins.github.cache.message_tag import (
     IssueTag,
@@ -26,15 +23,9 @@ from src.plugins.github.cache.message_tag import (
     create_sent_message_tags,
 )
 
-from . import REPLY_NAMESPACE
+from . import on_reply_command
 
-link = on_alconna(
-    Alconna("{:(link|链接)}", Args["text", AllParam, None], namespace=REPLY_NAMESPACE),
-    use_cmd_start=True,
-    rule=NO_GITHUB_EVENT,
-    priority=config.github_command_priority,
-    block=True,
-)
+link = on_reply_command("{:(link|链接)}")
 
 
 @link.handle()
@@ -50,7 +41,7 @@ async def handle_link(
 ):
     await create_message_tag(
         message_info,
-        tag.copy(update={"is_receive": True}),
+        tag.model_copy(update={"is_receive": True}),
     )
 
     url = f"https://github.com/{tag.owner}/{tag.repo}"
@@ -65,6 +56,4 @@ async def handle_link(
             url += f"/releases/tag/{tag.tag}"
 
     result = await UniMessage.text(url).send(fallback=False)
-
-    tag = tag.copy(update={"is_receive": False})
     await create_sent_message_tags(result, tag)

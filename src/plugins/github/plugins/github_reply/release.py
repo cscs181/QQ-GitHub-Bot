@@ -14,14 +14,11 @@ import secrets
 
 from nonebot import logger
 from nonebot.typing import T_State
-from arclet.alconna import AllParam
+from nonebot_plugin_alconna import UniMessage
 from nonebot.adapters.github import ActionFailed, ActionTimeout
-from nonebot_plugin_alconna import Args, Alconna, Arparma, UniMessage, on_alconna
 
-from src.plugins.github import config
 from src.providers.platform import MESSAGE_INFO
 from src.plugins.github.libs.github import FULLREPO_REGEX
-from src.plugins.github.helpers import NO_GITHUB_EVENT, command_text
 from src.plugins.github.cache.message_tag import (
     ReleaseTag,
     create_message_tag,
@@ -34,26 +31,17 @@ from src.plugins.github.dependencies import (
     bypass_key,
 )
 
-from . import REPLY_NAMESPACE
+from . import REPLY_TEXT, on_reply_command
 
-release = on_alconna(
-    Alconna(
-        "{:(release|发布)}", Args["text", AllParam, None], namespace=REPLY_NAMESPACE
-    ),
-    use_cmd_start=True,
-    rule=NO_GITHUB_EVENT,
-    priority=config.github_command_priority,
-    block=True,
-)
+release = on_reply_command("{:(release|发布)}")
 
 
 @release.handle()
 async def parse_arg(
     state: T_State,
     tag: OPTIONAL_REPLY_TAG,
-    result: Arparma,
+    text: REPLY_TEXT,
 ):
-    text = command_text(result.query("text"))
     args = text.split(maxsplit=1)
     # user send both repo and tag or send repo only
     if len(args) == 2 or (args and ("/" in args[0] or tag is None)):
@@ -126,23 +114,12 @@ async def handle_content(
         logger.opt(exception=e).error(f"Failed while getting repo release: {e}")
         await release.finish("未知错误发生，请尝试重试或联系管理员")
 
-    await create_message_tag(
-        message_info,
-        ReleaseTag(
-            owner=owner,
-            repo=repo,
-            tag=release_data.tag_name,
-            is_receive=True,
-        ),
-    )
+    tag = ReleaseTag(owner=owner, repo=repo, tag=release_data.tag_name, is_receive=True)
+    await create_message_tag(message_info, tag)
 
     image_url = (
         f"https://opengraph.githubassets.com/{secrets.token_urlsafe(16)}/"
         f"{owner}/{repo}/releases/tag/{release_data.tag_name}"
     )
     result = await UniMessage.image(url=image_url).send(fallback=False)
-
-    tag = ReleaseTag(
-        owner=owner, repo=repo, tag=release_data.tag_name, is_receive=False
-    )
     await create_sent_message_tags(result, tag)

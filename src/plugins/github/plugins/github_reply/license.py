@@ -13,14 +13,11 @@ import re
 
 from nonebot import logger
 from nonebot.typing import T_State
-from arclet.alconna import AllParam
+from nonebot_plugin_alconna import UniMessage
 from nonebot.adapters.github import ActionFailed, ActionTimeout
-from nonebot_plugin_alconna import Args, Alconna, Arparma, UniMessage, on_alconna
 
-from src.plugins.github import config
 from src.providers.platform import MESSAGE_INFO
 from src.plugins.github.libs.github import FULLREPO_REGEX
-from src.plugins.github.helpers import NO_GITHUB_EVENT, command_text
 from src.plugins.github.cache.message_tag import (
     RepoTag,
     create_message_tag,
@@ -33,22 +30,13 @@ from src.plugins.github.dependencies import (
     bypass_key,
 )
 
-from . import REPLY_NAMESPACE
+from . import REPLY_TEXT, on_reply_command
 
-license = on_alconna(
-    Alconna(
-        "{:(license|许可证)}", Args["text", AllParam, None], namespace=REPLY_NAMESPACE
-    ),
-    use_cmd_start=True,
-    rule=NO_GITHUB_EVENT,
-    priority=config.github_command_priority,
-    block=True,
-)
+license = on_reply_command("{:(license|许可证)}")
 
 
 @license.handle()
-async def parse_arg(state: T_State, tag: OPTIONAL_REPLY_TAG, result: Arparma):
-    text = command_text(result.query("text"))
+async def parse_arg(state: T_State, tag: OPTIONAL_REPLY_TAG, text: REPLY_TEXT):
     # if arg is not empty, use arg as full_name
     if full_name := text:
         if not (matched := re.match(rf"^{FULLREPO_REGEX}$", full_name)):
@@ -84,9 +72,8 @@ async def handle_content(
     owner: str = state["owner"]
     repo: str = state["repo"]
 
-    await create_message_tag(
-        message_info, RepoTag(owner=owner, repo=repo, is_receive=True)
-    )
+    tag = RepoTag(owner=owner, repo=repo, is_receive=True)
+    await create_message_tag(message_info, tag)
 
     try:
         async with context() as bot:
@@ -113,6 +100,4 @@ async def handle_content(
     )
 
     result = await UniMessage.text(msg).send(fallback=False)
-
-    tag = RepoTag(owner=owner, repo=repo, is_receive=False)
     await create_sent_message_tags(result, tag)

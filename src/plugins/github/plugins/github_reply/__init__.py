@@ -9,12 +9,38 @@
 
 __author__ = "yanyongyu"
 
-from arclet.alconna import namespace
+from typing import Annotated, TypeAlias
+
+from nonebot.params import Depends
 from nonebot.plugin import PluginMetadata
+from arclet.alconna import AllParam, namespace
+from nonebot_plugin_alconna import Args, Alconna, Arparma, AlconnaMatcher, on_alconna
+
+from src.plugins.github import config
+from src.plugins.github.helpers import NO_GITHUB_EVENT, command_text
 
 # These commands consume free text; built-in options must not steal comment bodies.
 with namespace("github_reply") as REPLY_NAMESPACE:
     REPLY_NAMESPACE.disable_builtin_options = {"help", "shortcut", "completion"}
+
+
+def on_reply_command(header: str) -> type[AlconnaMatcher]:
+    return on_alconna(
+        Alconna(header, Args["text", AllParam, None], namespace=REPLY_NAMESPACE),
+        use_cmd_start=True,
+        rule=NO_GITHUB_EVENT,
+        priority=config.github_command_priority,
+        block=True,
+        _depth=1,
+    )
+
+
+def get_reply_text(result: Arparma) -> str:
+    return command_text(result.query("text"))
+
+
+REPLY_TEXT: TypeAlias = Annotated[str, Depends(get_reply_text)]
+
 
 __plugin_meta__ = PluginMetadata(
     "GitHub 消息快捷命令",
@@ -50,7 +76,6 @@ from . import label as label
 from . import merge as merge
 from . import readme as readme
 from . import reopen as reopen
-from . import unstar as unstar
 from . import approve as approve
 from . import comment as comment
 from . import content as content

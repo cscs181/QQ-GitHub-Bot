@@ -14,14 +14,11 @@ import re
 from nonebot import logger
 from githubkit.utils import UNSET
 from nonebot.typing import T_State
-from arclet.alconna import AllParam
+from nonebot_plugin_alconna import UniMessage
 from nonebot.adapters.github import ActionFailed, ActionTimeout
-from nonebot_plugin_alconna import Args, Alconna, Arparma, UniMessage, on_alconna
 
-from src.plugins.github import config
 from src.providers.platform import MESSAGE_INFO
 from src.plugins.github.utils import get_github_bot
-from src.plugins.github.helpers import NO_GITHUB_EVENT, command_text
 from src.plugins.github.libs.github import ISSUE_REGEX, FULLREPO_REGEX
 from src.plugins.github.dependencies import (
     ISSUE,
@@ -36,17 +33,11 @@ from src.plugins.github.cache.message_tag import (
     create_sent_message_tags,
 )
 
-from . import REPLY_NAMESPACE
+from . import REPLY_TEXT, on_reply_command
 
 ISSUE_CLOSE_REASON = ("completed", "not_planned")
 
-close = on_alconna(
-    Alconna("{:(close|关闭)}", Args["text", AllParam, None], namespace=REPLY_NAMESPACE),
-    use_cmd_start=True,
-    rule=NO_GITHUB_EVENT,
-    priority=config.github_command_priority,
-    block=True,
-)
+close = on_reply_command("{:(close|关闭)}")
 
 
 @close.handle()
@@ -54,9 +45,8 @@ async def parse_arg(
     state: T_State,
     user: AUTHORIZED_USER,  # command need auth
     tag: OPTIONAL_REPLY_TAG,
-    result: Arparma,
+    text: REPLY_TEXT,
 ):
-    text = command_text(result.query("text"))
     args = text.split(maxsplit=1)
     # user reply to a issue or pr
     if isinstance(tag, IssueTag | PullRequestTag):
@@ -118,14 +108,12 @@ async def handle_close(
     is_pr: bool = state["is_pr"]
     reason: str | None = state["reason"]
 
-    await create_message_tag(
-        message_info,
-        (
-            PullRequestTag(owner=owner, repo=repo, number=number, is_receive=True)
-            if is_pr
-            else IssueTag(owner=owner, repo=repo, number=number, is_receive=True)
-        ),
+    tag = (
+        PullRequestTag(owner=owner, repo=repo, number=number, is_receive=True)
+        if is_pr
+        else IssueTag(owner=owner, repo=repo, number=number, is_receive=True)
     )
+    await create_message_tag(message_info, tag)
 
     try:
         async with bot.as_user(user.access_token):
@@ -158,10 +146,4 @@ async def handle_close(
         await close.finish("未知错误发生，请尝试重试或联系管理员")
 
     result = await UniMessage.text(message).send(fallback=False)
-
-    tag = (
-        PullRequestTag(owner=owner, repo=repo, number=number, is_receive=False)
-        if is_pr
-        else IssueTag(owner=owner, repo=repo, number=number, is_receive=False)
-    )
     await create_sent_message_tags(result, tag)

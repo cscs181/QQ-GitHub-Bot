@@ -75,7 +75,6 @@ async def handle(
 
     result = await (await image_message(image, target_info)).send(fallback=False)
 
-    tag = RepoTag(owner=repo.owner.login, repo=repo.name, is_receive=False)
     await create_sent_message_tags(result, tag)
 
 
@@ -113,9 +112,6 @@ async def handle_commit(
 
     result = await (await image_message(image, target_info)).send(fallback=False)
 
-    tag = CommitTag(
-        owner=repo.owner.login, repo=repo.name, commit=commit.sha, is_receive=False
-    )
     await create_sent_message_tags(result, tag)
 
 
@@ -146,8 +142,4 @@ async def handle_release(
         return
 
     result = await (await image_message(image, target_info)).send(fallback=False)
-
-    tag = ReleaseTag(
-        owner=repo.owner.login, repo=repo.name, tag=release.tag_name, is_receive=False
-    )
     await create_sent_message_tags(result, tag)

@@ -14,14 +14,11 @@ import re
 from nonebot import logger
 from githubkit.utils import UNSET
 from nonebot.typing import T_State
-from arclet.alconna import AllParam
+from nonebot_plugin_alconna import UniMessage
 from nonebot.adapters.github import ActionFailed, ActionTimeout
-from nonebot_plugin_alconna import Args, Alconna, Arparma, UniMessage, on_alconna
 
-from src.plugins.github import config
 from src.providers.platform import MESSAGE_INFO
 from src.plugins.github.utils import get_github_bot
-from src.plugins.github.helpers import NO_GITHUB_EVENT, command_text
 from src.plugins.github.libs.github import ISSUE_REGEX, FULLREPO_REGEX
 from src.plugins.github.dependencies import (
     ISSUE,
@@ -35,17 +32,9 @@ from src.plugins.github.cache.message_tag import (
     create_sent_message_tags,
 )
 
-from . import REPLY_NAMESPACE
+from . import REPLY_TEXT, on_reply_command
 
-approve = on_alconna(
-    Alconna(
-        "{:(approve|批准)}", Args["text", AllParam, None], namespace=REPLY_NAMESPACE
-    ),
-    use_cmd_start=True,
-    rule=NO_GITHUB_EVENT,
-    priority=config.github_command_priority,
-    block=True,
-)
+approve = on_reply_command("{:(approve|批准)}")
 
 
 @approve.handle()
@@ -53,9 +42,8 @@ async def parse_arg(
     state: T_State,
     user: AUTHORIZED_USER,  # command need auth
     tag: OPTIONAL_REPLY_TAG,
-    result: Arparma,
+    text: REPLY_TEXT,
 ):
-    text = command_text(result.query("text"))
     args = text.split(maxsplit=1)
     # user reply to a issue or pr
     if isinstance(tag, PullRequestTag):
@@ -105,10 +93,8 @@ async def handle_approve(
     number: int = int(state["issue"])
     content: str = state["content"]
 
-    await create_message_tag(
-        message_info,
-        PullRequestTag(owner=owner, repo=repo, number=number, is_receive=True),
-    )
+    tag = PullRequestTag(owner=owner, repo=repo, number=number, is_receive=True)
+    await create_message_tag(message_info, tag)
 
     try:
         async with bot.as_user(user.access_token):
@@ -136,6 +122,4 @@ async def handle_approve(
 
     message = f"成功批准了 PR {owner}/{repo}#{number}"
     result = await UniMessage.text(message).send(fallback=False)
-
-    tag = PullRequestTag(owner=owner, repo=repo, number=number, is_receive=False)
     await create_sent_message_tags(result, tag)

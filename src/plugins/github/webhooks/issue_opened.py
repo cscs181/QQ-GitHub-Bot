@@ -9,7 +9,6 @@
 
 __author__ = "yanyongyu"
 
-import asyncio
 from typing import cast
 
 from nonebot import logger, on_type
@@ -23,7 +22,7 @@ from src.plugins.github.utils import get_github_bot
 from src.plugins.github.libs.renderer import issue_opened_to_image
 from src.plugins.github.cache.message_tag import IssueTag, PullRequestTag
 
-from ._dependencies import SUBSCRIBERS, SEND_INTERVAL, send_subscriber_message
+from ._dependencies import SUBSCRIBERS, notify_subscribers
 
 __plugin_meta__ = PluginMetadata(
     "GitHub Issue/PullRequest 创建事件通知",
@@ -86,16 +85,4 @@ async def handle_issue_opened_event(
             f"Failed while generating issue/opened image: {e}"
         )
 
-    for target in subscribers:
-        try:
-            await send_subscriber_message(
-                target.to_subscriber_info(), fallback_message, tag, image
-            )
-        except Exception as e:
-            logger.opt(exception=e).warning(
-                "Send message to subscriber failed: {e}",
-                target_info=target.to_subscriber_info(),
-                e=e,
-            )
-
-        await asyncio.sleep(SEND_INTERVAL)
+    await notify_subscribers(subscribers, fallback_message, tag, image)

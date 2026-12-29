@@ -9,10 +9,12 @@
 
 __author__ = "yanyongyu"
 
+import asyncio
 from datetime import timedelta
 from contextlib import suppress
 from typing import Generic, TypeVar, Annotated, TypeAlias
 
+from nonebot import logger
 from nonebot.params import Depends
 from nonebot.matcher import Matcher
 from nonebot.adapters.github import Event
@@ -80,6 +82,21 @@ async def send_subscriber_message(
             return
         raise
     await create_sent_message_tags(receipt, tag)
+
+
+async def notify_subscribers(
+    subscribers: list[Subscription], text: str, tag: Tag, image: bytes | None = None
+) -> None:
+    for subscription in subscribers:
+        try:
+            target = subscription.to_subscriber_info()
+            await send_subscriber_message(target, text, tag, image)
+        except Exception as e:
+            logger.opt(exception=e).warning(
+                f"Send message to subscriber failed: {e}",
+                target_info=subscription.subscriber,
+            )
+        await asyncio.sleep(SEND_INTERVAL)
 
 
 class Throttle(Generic[T]):

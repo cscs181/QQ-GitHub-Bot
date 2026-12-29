@@ -55,11 +55,13 @@ async def test_every_message_in_split_receipt_can_be_replied_to(message_cache):
         [{"message_id": 90002}, {"message_id": 90003}],
         UniMessage,
     )
-    tag = IssueTag(owner="octocat", repo="Hello-World", number=12, is_receive=False)
+    received = IssueTag(owner="octocat", repo="Hello-World", number=12, is_receive=True)
+    sent = IssueTag(owner="octocat", repo="Hello-World", number=12, is_receive=False)
     messages = [MessageInfo.from_target(target, bot, mid) for mid in ("90002", "90003")]
     try:
-        await create_sent_message_tags(receipt, tag)
-        assert [await get_message_tag(message) for message in messages] == [tag, tag]
+        await create_sent_message_tags(receipt, received)
+        assert received.is_receive
+        assert [await get_message_tag(message) for message in messages] == [sent, sent]
     finally:
         await message_cache.delete(*(message_tag_key(message) for message in messages))
 
@@ -69,8 +71,9 @@ async def test_webhook_send_uses_pinned_bot_and_caches_actual_receipt(
 ):
     from nonebot.adapters.onebot.v11 import Bot, Adapter, Message
 
+    from src.plugins.github.models import Subscription
+    from src.plugins.github.webhooks import _dependencies as delivery
     from src.providers.platform.targets import TargetType, QQGroupInfo
-    from src.plugins.github.webhooks._dependencies import send_subscriber_message
     from src.providers.platform import MessageInfo, TargetRoute, get_delivery_target
     from src.plugins.github.cache.message_tag import (
         IssueTag,
@@ -102,7 +105,15 @@ async def test_webhook_send_uses_pinned_bot_and_caches_actual_receipt(
             },
             result={"message_id": 90004},
         )
-        await send_subscriber_message(info, "issue opened", tag)
+        monkeypatch.setattr(delivery, "SEND_INTERVAL", 0)
+        subscribers = [
+            Subscription(
+                subscriber=info.model_dump(),
+                route={**info.route.model_dump(), "self_id": bot_id},
+            )
+            for bot_id in ("offline", "1001")
+        ]
+        await delivery.notify_subscribers(subscribers, "issue opened", tag)
         message = MessageInfo.from_target(get_delivery_target(info), bot, "90004")
         try:
             assert await get_message_tag(message) == tag

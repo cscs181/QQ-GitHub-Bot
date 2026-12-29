@@ -9,9 +9,8 @@
 
 __author__ = "yanyongyu"
 
-import asyncio
 
-from nonebot import logger, on_type
+from nonebot import on_type
 from nonebot.plugin import PluginMetadata
 from nonebot.adapters.github import ReleasePublished
 
@@ -19,7 +18,7 @@ from src.plugins.github import config
 from src.plugins.github.cache.message_tag import ReleaseTag
 from src.plugins.github.libs.opengraph import get_opengraph_image
 
-from ._dependencies import SUBSCRIBERS, SEND_INTERVAL, send_subscriber_message
+from ._dependencies import SUBSCRIBERS, notify_subscribers
 
 __plugin_meta__ = PluginMetadata(
     "GitHub Release 发布事件通知",
@@ -48,16 +47,4 @@ async def handle_release_published_event(
 
     fallback_msg = f"Release [{tag.tag}] published in {owner}/{repo}"
 
-    for target in subscribers:
-        try:
-            await send_subscriber_message(
-                target.to_subscriber_info(), fallback_msg, tag, image
-            )
-        except Exception as e:
-            logger.opt(exception=e).warning(
-                "Send message to subscriber failed: {e}",
-                target_info=target.to_subscriber_info(),
-                e=e,
-            )
-
-        await asyncio.sleep(SEND_INTERVAL)
+    await notify_subscribers(subscribers, fallback_msg, tag, image)

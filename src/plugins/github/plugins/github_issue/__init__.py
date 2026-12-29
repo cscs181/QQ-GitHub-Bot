@@ -77,14 +77,12 @@ async def handle_issue(
     number = int(state["issue"])
     comment = int(comment) if (comment := state.get("comment")) else None
 
-    await create_message_tag(
-        message_info,
-        (
-            PullRequestTag(owner=owner, repo=repo, number=number, is_receive=True)
-            if issue_.pull_request
-            else IssueTag(owner=owner, repo=repo, number=number, is_receive=True)
-        ),
+    tag = (
+        PullRequestTag(owner=owner, repo=repo, number=number, is_receive=True)
+        if issue_.pull_request
+        else IssueTag(owner=owner, repo=repo, number=number, is_receive=True)
     )
+    await create_message_tag(message_info, tag)
 
     try:
         async with context() as bot:
@@ -103,11 +101,6 @@ async def handle_issue(
         await UniMessage.text("生成图片出错！请稍后再试").send(fallback=False)
         await issue.finish()
 
-    tag = (
-        PullRequestTag(owner=owner, repo=repo, number=number, is_receive=False)
-        if issue_.pull_request
-        else IssueTag(owner=owner, repo=repo, number=number, is_receive=False)
-    )
     result = await (await image_message(img, target_info)).send(fallback=False)
 
     await create_sent_message_tags(result, tag)
@@ -132,10 +125,8 @@ async def handle_pr_diff(
     repo = state["repo"]
     number = int(state["issue"])
 
-    await create_message_tag(
-        message_info,
-        PullRequestTag(owner=owner, repo=repo, number=number, is_receive=True),
-    )
+    tag = PullRequestTag(owner=owner, repo=repo, number=number, is_receive=True)
+    await create_message_tag(message_info, tag)
 
     try:
         async with context() as bot:
@@ -154,7 +145,6 @@ async def handle_pr_diff(
         await UniMessage.text("生成图片出错！请稍后再试").send(fallback=False)
         await pr_diff_link.finish()
 
-    tag = PullRequestTag(owner=owner, repo=repo, number=number, is_receive=False)
     result = await (await image_message(img, target_info)).send(fallback=False)
 
     await create_sent_message_tags(result, tag)
@@ -184,14 +174,12 @@ async def handle_short(
     repo = state["repo"]
     number = int(state["issue"])
 
-    await create_message_tag(
-        message_info,
-        (
-            PullRequestTag(owner=owner, repo=repo, number=number, is_receive=True)
-            if issue_.pull_request
-            else IssueTag(owner=owner, repo=repo, number=number, is_receive=True)
-        ),
+    tag = (
+        PullRequestTag(owner=owner, repo=repo, number=number, is_receive=True)
+        if issue_.pull_request
+        else IssueTag(owner=owner, repo=repo, number=number, is_receive=True)
     )
+    await create_message_tag(message_info, tag)
 
     try:
         async with context() as bot:
@@ -207,11 +195,6 @@ async def handle_short(
         await UniMessage.text("生成图片出错！请稍后再试").send(fallback=False)
         await issue_short.finish()
 
-    tag = (
-        PullRequestTag(owner=owner, repo=repo, number=number, is_receive=False)
-        if issue_.pull_request
-        else IssueTag(owner=owner, repo=repo, number=number, is_receive=False)
-    )
     result = await (await image_message(img, target_info)).send(fallback=False)
 
     await create_sent_message_tags(result, tag)

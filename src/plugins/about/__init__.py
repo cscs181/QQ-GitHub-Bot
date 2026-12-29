@@ -34,10 +34,8 @@ about = on_alconna(
 
 @about.handle()
 async def handle_about(target_info: TARGET_INFO, message_info: MESSAGE_INFO):
-    await create_message_tag(
-        message_info, RepoTag(owner=OWNER, repo=REPO, is_receive=True)
-    )
-    tag = RepoTag(owner=OWNER, repo=REPO, is_receive=False)
+    tag = RepoTag(owner=OWNER, repo=REPO, is_receive=True)
+    await create_message_tag(message_info, tag)
     if image := await get_opengraph_image(tag):
         receipt = await (await image_message(image, target_info)).send(fallback=False)
     else:

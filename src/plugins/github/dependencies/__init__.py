@@ -58,10 +58,7 @@ from .release import RELEASE as RELEASE
 # isort: split
 
 from .reply import REPLY_TAG as REPLY_TAG
-from .reply import PR_REPLY_TAG as PR_REPLY_TAG
-from .reply import STORE_TAG_DATA as STORE_TAG_DATA
 from .reply import OPTIONAL_REPLY_TAG as OPTIONAL_REPLY_TAG
-from .reply import ISSUE_OR_PR_REPLY_TAG as ISSUE_OR_PR_REPLY_TAG
 
 # isort: split
 

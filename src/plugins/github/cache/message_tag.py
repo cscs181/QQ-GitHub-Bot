@@ -15,8 +15,8 @@ from datetime import timedelta
 from typing import Literal, Annotated
 
 from nonebot import logger, get_bots
-from pydantic import Field, BaseModel, TypeAdapter
 from nonebot_plugin_alconna.uniseg import Receipt
+from pydantic import Field, BaseModel, TypeAdapter
 from nonebot_plugin_alconna import Target, get_target
 
 from src.providers.redis import redis_client
@@ -95,6 +95,8 @@ async def create_sent_message_tags(receipt: Receipt, tag: Tag) -> None:
         if isinstance(receipt.context, Target)
         else get_target(receipt.context, receipt.bot)
     )
+    if tag.is_receive:
+        tag = tag.model_copy(update={"is_receive": False})
     if not receipt.msg_ids:
         logger.warning("平台未返回消息回执，已发送消息无法建立引用映射")
     for index in range(len(receipt.msg_ids)):

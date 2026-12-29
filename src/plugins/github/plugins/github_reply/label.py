@@ -14,18 +14,15 @@ import shlex
 
 from nonebot import logger
 from nonebot.typing import T_State
-from arclet.alconna import AllParam
 from nonebot.matcher import Matcher
 from nonebot_plugin_uninfo import Uninfo
+from nonebot_plugin_alconna import UniMessage
 from nonebot.adapters.github import ActionFailed, ActionTimeout
-from nonebot_plugin_alconna import Args, Alconna, Arparma, UniMessage, on_alconna
 
-from src.plugins.github import config
 from src.providers.platform import MESSAGE_INFO
 from src.plugins.github.utils import get_github_bot
-from src.plugins.github.helpers import NO_GITHUB_EVENT, command_text
-from src.plugins.github.libs.github import ISSUE_REGEX, FULLREPO_REGEX
 from src.plugins.github.dependencies.cancellation import wait_for_text
+from src.plugins.github.libs.github import ISSUE_REGEX, FULLREPO_REGEX
 from src.plugins.github.dependencies import (
     ISSUE,
     AUTHORIZED_USER,
@@ -39,17 +36,9 @@ from src.plugins.github.cache.message_tag import (
     create_sent_message_tags,
 )
 
-from . import REPLY_NAMESPACE
+from . import REPLY_TEXT, on_reply_command
 
-label = on_alconna(
-    Alconna(
-        "{:(label|添加标签)}", Args["text", AllParam, None], namespace=REPLY_NAMESPACE
-    ),
-    use_cmd_start=True,
-    rule=NO_GITHUB_EVENT,
-    priority=config.github_command_priority,
-    block=True,
-)
+label = on_reply_command("{:(label|添加标签)}")
 
 
 @label.handle()
@@ -57,9 +46,8 @@ async def parse_arg(
     state: T_State,
     user: AUTHORIZED_USER,  # command need auth
     tag: OPTIONAL_REPLY_TAG,
-    result: Arparma,
+    text: REPLY_TEXT,
 ):
-    text = command_text(result.query("text"))
     try:
         args = shlex.split(text)
     except ValueError:
@@ -126,14 +114,12 @@ async def handle_label(
     is_pr: bool = state["is_pr"]
     labels: list[str] = state["labels"]
 
-    await create_message_tag(
-        message_info,
-        (
-            PullRequestTag(owner=owner, repo=repo, number=number, is_receive=True)
-            if is_pr
-            else IssueTag(owner=owner, repo=repo, number=number, is_receive=True)
-        ),
+    tag = (
+        PullRequestTag(owner=owner, repo=repo, number=number, is_receive=True)
+        if is_pr
+        else IssueTag(owner=owner, repo=repo, number=number, is_receive=True)
     )
+    await create_message_tag(message_info, tag)
 
     try:
         async with bot.as_user(user.access_token):
@@ -156,10 +142,4 @@ async def handle_label(
 
     message = f"成功为 {owner}/{repo}#{number} 添加了标签 {', '.join(labels)}"
     result = await UniMessage.text(message).send(fallback=False)
-
-    tag = (
-        PullRequestTag(owner=owner, repo=repo, number=number, is_receive=False)
-        if is_pr
-        else IssueTag(owner=owner, repo=repo, number=number, is_receive=False)
-    )
     await create_sent_message_tags(result, tag)

@@ -15,15 +15,12 @@ from typing import Literal
 from nonebot import logger
 from githubkit.utils import UNSET
 from nonebot.typing import T_State
-from arclet.alconna import AllParam
 from nonebot.exception import MatcherException
+from nonebot_plugin_alconna import Arparma, UniMessage
 from nonebot.adapters.github import ActionFailed, ActionTimeout
-from nonebot_plugin_alconna import Args, Alconna, Arparma, UniMessage, on_alconna
 
-from src.plugins.github import config
 from src.providers.platform import MESSAGE_INFO
 from src.plugins.github.utils import get_github_bot
-from src.plugins.github.helpers import NO_GITHUB_EVENT, command_text
 from src.plugins.github.libs.github import ISSUE_REGEX, FULLREPO_REGEX
 from src.plugins.github.dependencies import (
     ISSUE,
@@ -37,7 +34,7 @@ from src.plugins.github.cache.message_tag import (
     create_sent_message_tags,
 )
 
-from . import REPLY_NAMESPACE
+from . import REPLY_TEXT, on_reply_command
 
 MERGE_METHODS: dict[str, Literal["merge", "squash", "rebase"]] = {
     "merge": "merge",
@@ -49,18 +46,7 @@ MERGE_METHODS: dict[str, Literal["merge", "squash", "rebase"]] = {
 }
 
 
-merge = on_alconna(
-    # Aliases rewrite the header, so capture the actual merge method.
-    Alconna(
-        "{method:merge|squash|rebase|合并|压缩合并|变基合并}",
-        Args["text", AllParam, None],
-        namespace=REPLY_NAMESPACE,
-    ),
-    use_cmd_start=True,
-    rule=NO_GITHUB_EVENT,
-    priority=config.github_command_priority,
-    block=True,
-)
+merge = on_reply_command("{method:merge|squash|rebase|合并|压缩合并|变基合并}")
 
 
 @merge.handle()
@@ -68,9 +54,9 @@ async def parse_arg(
     state: T_State,
     user: AUTHORIZED_USER,  # command need auth
     tag: OPTIONAL_REPLY_TAG,
+    text: REPLY_TEXT,
     result: Arparma,
 ):
-    text = command_text(result.query("text"))
     cmd: str = result.header["method"]
 
     state["cmd"] = cmd
@@ -135,10 +121,8 @@ async def handle_merge(
     number: int = int(state["issue"])
     content: str | None = state["content"]
 
-    await create_message_tag(
-        message_info,
-        PullRequestTag(owner=owner, repo=repo, number=number, is_receive=True),
-    )
+    tag = PullRequestTag(owner=owner, repo=repo, number=number, is_receive=True)
+    await create_message_tag(message_info, tag)
 
     async with bot.as_user(user.access_token):
         try:
@@ -224,6 +208,4 @@ async def handle_merge(
 
     message = f"成功合并了 PR {owner}/{repo}#{number}"
     result = await UniMessage.text(message).send(fallback=False)
-
-    tag = PullRequestTag(owner=owner, repo=repo, number=number, is_receive=False)
     await create_sent_message_tags(result, tag)
