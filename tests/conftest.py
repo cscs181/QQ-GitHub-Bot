@@ -24,14 +24,12 @@ def pytest_configure(config: pytest.Config):
         "redis_port": int(os.environ.get("TEST_REDIS_PORT", "6379")),
         "redis_password": None,
         "filehost_url_base": "https://migration.invalid/",
-        "github_apps": [
-            {
-                "app_id": "123",
-                "client_id": "migration-client",
-                "client_secret": "migration-secret",
-                "private_key": "migration-test-key",
-            }
-        ],
+        "github_apps": [{
+            "app_id": "123",
+            "client_id": "migration-client",
+            "client_secret": "migration-secret",
+            "private_key": "migration-test-key",
+        }],
         "localstore_cache_dir": ROOT / ".cache" / "tests" / "cache",
         "localstore_config_dir": ROOT / ".cache" / "tests" / "config",
         "localstore_data_dir": ROOT / ".cache" / "tests" / "data",

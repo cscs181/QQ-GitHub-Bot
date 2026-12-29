@@ -24,8 +24,8 @@ from src.plugins.github import config
 from src.providers.platform import MESSAGE_INFO
 from src.plugins.github.utils import get_github_bot
 from src.plugins.github.helpers import NO_GITHUB_EVENT, command_text
-from src.plugins.github.dependencies.cancellation import wait_for_text
 from src.plugins.github.libs.github import ISSUE_REGEX, FULLREPO_REGEX
+from src.plugins.github.dependencies.cancellation import wait_for_text
 from src.plugins.github.dependencies import (
     ISSUE,
     AUTHORIZED_USER,

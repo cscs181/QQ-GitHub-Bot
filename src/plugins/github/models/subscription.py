@@ -154,8 +154,9 @@ class Subscription(Model):
                         select(func.array_agg(old_action_elements.column))
                         .select_from(old_action_elements)
                         .where(
-                            old_action_elements.column
-                            != func.all(bindparam("tmp_action"))
+                            old_action_elements.column != func.all(
+                                bindparam("tmp_action")
+                            )
                         )
                         .scalar_subquery()
                     ),

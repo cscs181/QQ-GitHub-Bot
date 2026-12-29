@@ -20,8 +20,8 @@ from nonebot_plugin_alconna import Args, Alconna, Arparma, UniMessage, on_alconn
 
 from src.plugins.github import config
 from src.plugins.github.libs.github import FULLREPO_REGEX
-from src.plugins.github.libs.renderer import readme_to_image
 from src.providers.platform import TARGET_INFO, MESSAGE_INFO
+from src.plugins.github.libs.renderer import readme_to_image
 from src.plugins.github.helpers import NO_GITHUB_EVENT, command_text, image_message
 from src.plugins.github.dependencies import (
     REPOSITORY,
