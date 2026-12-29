@@ -15,8 +15,8 @@ from datetime import timedelta
 from typing import Literal, Annotated
 
 from nonebot import logger, get_bots
-from nonebot_plugin_alconna.uniseg import Receipt
 from pydantic import Field, BaseModel, TypeAdapter
+from nonebot_plugin_alconna.uniseg import Receipt
 from nonebot_plugin_alconna import Target, get_target
 
 from src.providers.redis import redis_client

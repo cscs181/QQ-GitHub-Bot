@@ -21,8 +21,8 @@ from nonebot.adapters.github import ActionFailed, ActionTimeout
 
 from src.providers.platform import MESSAGE_INFO
 from src.plugins.github.utils import get_github_bot
-from src.plugins.github.dependencies.cancellation import wait_for_text
 from src.plugins.github.libs.github import ISSUE_REGEX, FULLREPO_REGEX
+from src.plugins.github.dependencies.cancellation import wait_for_text
 from src.plugins.github.dependencies import (
     ISSUE,
     AUTHORIZED_USER,

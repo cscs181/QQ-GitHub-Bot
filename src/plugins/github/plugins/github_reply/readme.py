@@ -19,8 +19,8 @@ from nonebot.adapters.github import ActionFailed, ActionTimeout
 
 from src.plugins.github.helpers import image_message
 from src.plugins.github.libs.github import FULLREPO_REGEX
-from src.plugins.github.libs.renderer import readme_to_image
 from src.providers.platform import TARGET_INFO, MESSAGE_INFO
+from src.plugins.github.libs.renderer import readme_to_image
 from src.plugins.github.dependencies import (
     REPOSITORY,
     OPTIONAL_REPLY_TAG,
