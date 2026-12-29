@@ -68,11 +68,8 @@ async def parse_arg(
     elif len(args := text.split(maxsplit=1)) == 2:
         if not (matched := re.match(rf"^{FULLREPO_REGEX}#{ISSUE_REGEX}$", args[0])):
             await unlabel.finish(
-                UniMessage.text(
-                    "Issue 或 PR 信息错误！\n请重新发送要移除标签的 Issue 或 PR，"
-                    "例如：「/unlabel owner/repo#number bug」"
-                ),
-                fallback=False,
+                "Issue 或 PR 信息错误！\n请重新发送要移除标签的 Issue 或 PR，"
+                "例如：「/unlabel owner/repo#number bug」"
             )
         state["owner"] = matched["owner"]
         state["repo"] = matched["repo"]
@@ -80,11 +77,8 @@ async def parse_arg(
         state["label"] = args[1].strip()
     else:
         await unlabel.finish(
-            UniMessage.text(
-                "请发送要移除标签的 Issue 或 PR，"
-                "例如：「/unlabel owner/repo#number bug」"
-            ),
-            fallback=False,
+            "请发送要移除标签的 Issue 或 PR，"
+            "例如：「/unlabel owner/repo#number bug」"
         )
 
 
@@ -92,11 +86,8 @@ async def parse_arg(
 async def check_label(state: T_State):
     if not (state["label"]):
         await unlabel.finish(
-            UniMessage.text(
-                "标签名不能为空！\n请重新发送要移除标签的 Issue 或 PR，"
-                "例如：「/unlabel owner/repo#number bug」"
-            ),
-            fallback=False,
+            "标签名不能为空！\n请重新发送要移除标签的 Issue 或 PR，"
+            "例如：「/unlabel owner/repo#number bug」"
         )
 
 
@@ -133,29 +124,20 @@ async def handle_unlabel(
                 owner=owner, repo=repo, issue_number=number, name=label_
             )
     except ActionTimeout:
-        await unlabel.finish(
-            UniMessage.text("GitHub API 超时，请稍后再试"), fallback=False
-        )
+        await unlabel.finish("GitHub API 超时，请稍后再试")
     except ActionFailed as e:
         if e.response.status_code == 403:
-            await unlabel.finish(
-                UniMessage.text("权限不足，请尝试使用 /install 安装或刷新授权"),
-                fallback=False,
-            )
+            await unlabel.finish("权限不足，请尝试使用 /install 安装或刷新授权")
         elif e.response.status_code == 404:
             await unlabel.finish(
                 UniMessage.text(f"{owner}/{repo}#{number} 不存在标签 {label_}"),
                 fallback=False,
             )
         logger.opt(exception=e).error(f"Failed while unlabel issue: {e}")
-        await unlabel.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
+        await unlabel.finish("未知错误发生，请尝试重试或联系管理员")
     except Exception as e:
         logger.opt(exception=e).error(f"Failed while unlabel issue: {e}")
-        await unlabel.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
+        await unlabel.finish("未知错误发生，请尝试重试或联系管理员")
 
     message = f"成功为 {owner}/{repo}#{number} 移除了标签 {label_}"
     result = await UniMessage.text(message).send(fallback=False)

@@ -216,9 +216,8 @@ def legacy_target(info: TargetInfo) -> Target:
             raise ValueError("订阅缺少投递路由，请重新订阅")
 
 
-async def get_target_bot(info: TargetInfo) -> Bot:
+def get_target_bot(target: Target) -> Bot:
     """Resolve exactly one bot; never let Target.select silently pick another."""
-    target = info.route.to_target() if info.route else legacy_target(info)
     candidates = []
     for bot in get_bots().values():
         if target.self_id and bot.self_id != target.self_id:

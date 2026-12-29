@@ -20,8 +20,8 @@ from nonebot_plugin_alconna import Args, Alconna, Arparma, UniMessage, on_alconn
 from src.plugins.github import config
 from src.providers.platform import MESSAGE_INFO
 from src.plugins.github.utils import get_github_bot
-from src.plugins.github.helpers import NO_GITHUB_EVENT
 from src.plugins.github.libs.github import FULLREPO_REGEX
+from src.plugins.github.helpers import NO_GITHUB_EVENT, command_text
 from src.plugins.github.cache.message_tag import (
     RepoTag,
     create_message_tag,
@@ -52,8 +52,7 @@ async def parse_arg(
     tag: OPTIONAL_REPLY_TAG,
     result: Arparma,
 ):
-    argument: UniMessage | None = result.query("text")
-    text = argument.extract_plain_text().strip() if argument is not None else ""
+    text = command_text(result.query("text"))
     # if arg is not empty, use arg as full_name
     if full_name := text:
         if not (matched := re.match(rf"^{FULLREPO_REGEX}$", full_name)):
@@ -71,10 +70,7 @@ async def parse_arg(
         state["repo"] = tag.repo
         state["from_tag"] = True
     else:
-        await unstar.finish(
-            UniMessage.text("请发送正确的仓库名，例如：「/unstar owner/repo」"),
-            fallback=False,
-        )
+        await unstar.finish("请发送正确的仓库名，例如：「/unstar owner/repo」")
 
 
 @unstar.handle(parameterless=(bypass_key("from_tag"),))
@@ -103,36 +99,21 @@ async def handle_unstar(
                 owner=owner, repo=repo
             )
         except ActionTimeout:
-            await unstar.finish(
-                UniMessage.text("GitHub API 超时，请稍后再试"), fallback=False
-            )
+            await unstar.finish("GitHub API 超时，请稍后再试")
         except ActionFailed as e:
             if e.response.status_code == 401:
-                await unstar.finish(
-                    UniMessage.text(
-                        "你的 GitHub 帐号授权已过期，请使用 /auth 进行刷新"
-                    ),
-                    fallback=False,
-                )
+                await unstar.finish("你的 GitHub 帐号授权已过期，请使用 /auth 进行刷新")
             elif e.response.status_code == 403:
-                await unstar.finish(
-                    UniMessage.text("权限不足，请尝试使用 /auth 刷新授权"),
-                    fallback=False,
-                )
+                await unstar.finish("权限不足，请尝试使用 /auth 刷新授权")
             elif e.response.status_code != 404:
                 logger.opt(exception=e).error(
                     f"Failed while checking repo in unstar: {e}"
                 )
-                await unstar.finish(
-                    UniMessage.text("未知错误发生，请尝试重试或联系管理员"),
-                    fallback=False,
-                )
+                await unstar.finish("未知错误发生，请尝试重试或联系管理员")
             message = f"你还没有为 {owner}/{repo} 点过 star"
         except Exception as e:
             logger.opt(exception=e).error(f"Failed while checking repo in unstar: {e}")
-            await unstar.finish(
-                UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-            )
+            await unstar.finish("未知错误发生，请尝试重试或联系管理员")
 
         if message is None:
             try:
@@ -141,9 +122,7 @@ async def handle_unstar(
                 )
                 message = f"成功为 {owner}/{repo} 取消 star"
             except ActionTimeout:
-                await unstar.finish(
-                    UniMessage.text("GitHub API 超时，请稍后再试"), fallback=False
-                )
+                await unstar.finish("GitHub API 超时，请稍后再试")
             except ActionFailed as e:
                 if e.response.status_code == 403:
                     await unstar.finish(
@@ -157,18 +136,12 @@ async def handle_unstar(
                 logger.opt(exception=e).error(
                     f"Failed while checking repo in unstar: {e}"
                 )
-                await unstar.finish(
-                    UniMessage.text("未知错误发生，请尝试重试或联系管理员"),
-                    fallback=False,
-                )
+                await unstar.finish("未知错误发生，请尝试重试或联系管理员")
             except Exception as e:
                 logger.opt(exception=e).error(
                     f"Failed while checking repo in unstar: {e}"
                 )
-                await unstar.finish(
-                    UniMessage.text("未知错误发生，请尝试重试或联系管理员"),
-                    fallback=False,
-                )
+                await unstar.finish("未知错误发生，请尝试重试或联系管理员")
 
     result = await UniMessage.text(message).send(fallback=False)
 

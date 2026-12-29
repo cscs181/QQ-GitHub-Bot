@@ -17,8 +17,8 @@ from nonebot_plugin_alconna import Args, Alconna, Arparma, UniMessage, on_alconn
 
 from src.plugins.github import config
 from src.providers.platform import MESSAGE_INFO
-from src.plugins.github.helpers import NO_GITHUB_EVENT
 from src.plugins.github.libs.github import FULLREPO_REGEX
+from src.plugins.github.helpers import NO_GITHUB_EVENT, command_text
 from src.plugins.github.dependencies import REPOSITORY, OPTIONAL_REPLY_TAG, bypass_key
 from src.plugins.github.cache.message_tag import (
     RepoTag,
@@ -39,8 +39,7 @@ repo = on_alconna(
 
 @repo.handle()
 async def parse_arg(state: T_State, tag: OPTIONAL_REPLY_TAG, result: Arparma):
-    argument: UniMessage | None = result.query("text")
-    text = argument.extract_plain_text().strip() if argument is not None else ""
+    text = command_text(result.query("text"))
     # if arg is not empty, use arg as full_name
     if full_name := text:
         if not (matched := re.match(rf"^{FULLREPO_REGEX}$", full_name)):
@@ -58,10 +57,7 @@ async def parse_arg(state: T_State, tag: OPTIONAL_REPLY_TAG, result: Arparma):
         state["repo"] = tag.repo
         state["from_tag"] = True
     else:
-        await repo.finish(
-            UniMessage.text("请发送要查看的仓库全名，例如：「/repo owner/repo」"),
-            fallback=False,
-        )
+        await repo.finish("请发送要查看的仓库全名，例如：「/repo owner/repo」")
 
 
 @repo.handle(parameterless=(bypass_key("from_tag"),))

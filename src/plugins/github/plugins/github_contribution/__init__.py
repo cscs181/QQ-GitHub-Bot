@@ -108,24 +108,16 @@ async def handle_contribution(
                 },
             )
     except ActionTimeout:
-        await contribution.finish(
-            UniMessage.text("GitHub API 超时，请稍后再试"), fallback=False
-        )
+        await contribution.finish("GitHub API 超时，请稍后再试")
     except ActionFailed as e:
         logger.opt(exception=e).error(f"Failed while get user contribution: {e}")
-        await contribution.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
+        await contribution.finish("未知错误发生，请尝试重试或联系管理员")
     except GraphQLError as e:
         logger.opt(exception=e).error(f"Failed while get user contribution: {e}")
-        await contribution.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
+        await contribution.finish("未知错误发生，请尝试重试或联系管理员")
     except Exception as e:
         logger.opt(exception=e).error(f"Failed while get user contribution: {e}")
-        await contribution.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
+        await contribution.finish("未知错误发生，请尝试重试或联系管理员")
 
     username = resp["viewer"]["login"]
     user_avatar = resp["viewer"]["avatarUrl"]
@@ -158,23 +150,15 @@ async def handle_contribution(
             weeks,
         )
     except ActionTimeout:
-        await contribution.finish(
-            UniMessage.text("GitHub API 超时，请稍后再试"), fallback=False
-        )
+        await contribution.finish("GitHub API 超时，请稍后再试")
     except TimeoutError:
-        await contribution.finish(
-            UniMessage.text("生成图片超时！请稍后再试"), fallback=False
-        )
+        await contribution.finish("生成图片超时！请稍后再试")
     except Error:
-        await contribution.finish(
-            UniMessage.text("生成图片出错！请稍后再试"), fallback=False
-        )
+        await contribution.finish("生成图片出错！请稍后再试")
     except Exception as e:
         logger.opt(exception=e).error(
             f"Failed while generating contribution image: {e}"
         )
-        await contribution.finish(
-            UniMessage.text("生成图片出错！请稍后再试"), fallback=False
-        )
+        await contribution.finish("生成图片出错！请稍后再试")
 
     await (await image_message(img, target_info)).send(fallback=False)

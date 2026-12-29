@@ -45,9 +45,7 @@ auth = on_alconna(
 
 @auth.assign("$main", parameterless=(RUN_WHEN_GROUP,))
 async def handle_group():
-    await auth.finish(
-        UniMessage.text("请私聊我并使用 /auth 命令授权你的 GitHub 账号"), fallback=False
-    )
+    await auth.finish("请私聊我并使用 /auth 命令授权你的 GitHub 账号")
 
 
 @auth.assign("$main", parameterless=(RUN_WHEN_PRIVATE,))
@@ -60,9 +58,6 @@ async def handle_private(user_info: USER_INFO):
     )
 
 
-auth_check = auth
-
-
 @auth.assign("check")
 async def check_user_status(user: AUTHORIZED_USER):
     bot = get_github_bot()
@@ -72,39 +67,25 @@ async def check_user_status(user: AUTHORIZED_USER):
                 client_id=config.github_app.client_id, access_token=user.access_token
             )
         except ActionTimeout:
-            await auth_check.finish(
-                UniMessage.text("GitHub API 超时，请稍后再试"), fallback=False
-            )
+            await auth.finish("GitHub API 超时，请稍后再试")
         except ActionFailed as e:
             if e.response.status_code == 404:
-                await auth_check.finish(
-                    UniMessage.text(
-                        "你的 GitHub 帐号授权已过期，请使用 /auth 进行刷新"
-                    ),
-                    fallback=False,
-                )
+                await auth.finish("你的 GitHub 帐号授权已过期，请使用 /auth 进行刷新")
             logger.opt(exception=e).error(
                 f"Failed while checking token in auth check: {e}"
             )
-            await auth_check.finish(
-                UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-            )
+            await auth.finish("未知错误发生，请尝试重试或联系管理员")
         except Exception as e:
             logger.opt(exception=e).error(
                 f"Failed while checking token in auth check: {e}"
             )
-            await auth_check.finish(
-                UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-            )
+            await auth.finish("未知错误发生，请尝试重试或联系管理员")
 
     if gh_user := resp.parsed_data.user:
-        await auth_check.finish(
+        await auth.finish(
             UniMessage.text(f"你已绑定 GitHub 帐号 {gh_user.login}"), fallback=False
         )
-    await auth_check.finish(UniMessage.text("你已绑定 GitHub 帐号"), fallback=False)
-
-
-auth_revoke = auth
+    await auth.finish("你已绑定 GitHub 帐号")
 
 
 @auth.assign("revoke")
@@ -117,25 +98,17 @@ async def revoke_user(user: AUTHORIZED_USER):
                 client_id=config.github_app.client_id, access_token=user.access_token
             )
         except ActionTimeout:
-            await auth_revoke.finish(
-                UniMessage.text("GitHub API 超时，请稍后再试"), fallback=False
-            )
+            await auth.finish("GitHub API 超时，请稍后再试")
         except Exception as e:
             logger.opt(exception=e).error(
                 f"Failed while deleting token in auth revoke: {e}"
             )
-            await auth_revoke.finish(
-                UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-            )
+            await auth.finish("未知错误发生，请尝试重试或联系管理员")
 
     try:
         await user.unauth()
     except Exception as e:
         logger.opt(exception=e).error(f"Failed while unauth user: {e}")
-        await auth_revoke.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
+        await auth.finish("未知错误发生，请尝试重试或联系管理员")
 
-    await auth_revoke.finish(
-        UniMessage.text("你的 GitHub 帐号授权已撤销"), fallback=False
-    )
+    await auth.finish("你的 GitHub 帐号授权已撤销")

@@ -77,11 +77,8 @@ async def parse_arg(
         state["from_tag"] = True
     else:
         await release.finish(
-            UniMessage.text(
-                "请发送要查看发布的仓库全名，例如："
-                "「/release owner/repo」或者「/release owner/repo tag」"
-            ),
-            fallback=False,
+            "请发送要查看发布的仓库全名，例如："
+            "「/release owner/repo」或者「/release owner/repo tag」"
         )
 
 
@@ -111,9 +108,7 @@ async def handle_content(
                 )
             release_data = resp.parsed_data
     except ActionTimeout:
-        await release.finish(
-            UniMessage.text("GitHub API 超时，请稍后再试"), fallback=False
-        )
+        await release.finish("GitHub API 超时，请稍后再试")
     except ActionFailed as e:
         if e.response.status_code == 404:
             if target_tag:
@@ -126,14 +121,10 @@ async def handle_content(
                     UniMessage.text(f"找不到 {owner}/{repo} 的最新发布"), fallback=False
                 )
         logger.opt(exception=e).error(f"Failed while getting repo release: {e}")
-        await release.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
+        await release.finish("未知错误发生，请尝试重试或联系管理员")
     except Exception as e:
         logger.opt(exception=e).error(f"Failed while getting repo release: {e}")
-        await release.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
+        await release.finish("未知错误发生，请尝试重试或联系管理员")
 
     await create_message_tag(
         message_info,

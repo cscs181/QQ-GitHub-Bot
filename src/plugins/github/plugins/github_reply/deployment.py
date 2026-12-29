@@ -20,8 +20,8 @@ from nonebot_plugin_alconna import Args, Alconna, Arparma, UniMessage, on_alconn
 
 from src.plugins.github import config
 from src.providers.platform import MESSAGE_INFO
-from src.plugins.github.helpers import NO_GITHUB_EVENT
 from src.plugins.github.libs.github import FULLREPO_REGEX
+from src.plugins.github.helpers import NO_GITHUB_EVENT, command_text
 from src.plugins.github.cache.message_tag import (
     RepoTag,
     create_message_tag,
@@ -51,8 +51,7 @@ deployment = on_alconna(
 
 @deployment.handle()
 async def parse_arg(state: T_State, tag: OPTIONAL_REPLY_TAG, result: Arparma):
-    argument: UniMessage | None = result.query("text")
-    text = argument.extract_plain_text().strip() if argument is not None else ""
+    text = command_text(result.query("text"))
     # if arg is not empty, use arg as full_name
     if full_name := text:
         if not (matched := re.match(rf"^{FULLREPO_REGEX}$", full_name)):
@@ -71,10 +70,7 @@ async def parse_arg(state: T_State, tag: OPTIONAL_REPLY_TAG, result: Arparma):
         state["from_tag"] = True
     else:
         await deployment.finish(
-            UniMessage.text(
-                "请发送要查看部署的仓库全名，例如：「/deployment owner/repo」"
-            ),
-            fallback=False,
+            "请发送要查看部署的仓库全名，例如：「/deployment owner/repo」"
         )
 
 
@@ -108,19 +104,13 @@ async def handle_content(
             )
             result = resp.parsed_data
     except ActionTimeout:
-        await deployment.finish(
-            UniMessage.text("GitHub API 超时，请稍后再试"), fallback=False
-        )
+        await deployment.finish("GitHub API 超时，请稍后再试")
     except ActionFailed as e:
         logger.opt(exception=e).error(f"Failed while getting repo readme: {e}")
-        await deployment.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
+        await deployment.finish("未知错误发生，请尝试重试或联系管理员")
     except Exception as e:
         logger.opt(exception=e).error(f"Failed while getting repo readme: {e}")
-        await deployment.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
+        await deployment.finish("未知错误发生，请尝试重试或联系管理员")
 
     if not result:
         msg = "该仓库没有部署记录"

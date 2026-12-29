@@ -147,9 +147,7 @@ async def handle_merge(
             )
             mergeable = pull_request.parsed_data.mergeable
         except ActionTimeout:
-            await merge.finish(
-                UniMessage.text("GitHub API 超时，请稍后再试"), fallback=False
-            )
+            await merge.finish("GitHub API 超时，请稍后再试")
         except ActionFailed as e:
             if e.response.status_code == 404:
                 await merge.finish(
@@ -157,14 +155,10 @@ async def handle_merge(
                     fallback=False,
                 )
             logger.opt(exception=e).error(f"Failed while merge pr: {e}")
-            await merge.finish(
-                UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-            )
+            await merge.finish("未知错误发生，请尝试重试或联系管理员")
         except Exception as e:
             logger.opt(exception=e).error(f"Failed while merge pr: {e}")
-            await merge.finish(
-                UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-            )
+            await merge.finish("未知错误发生，请尝试重试或联系管理员")
 
         if mergeable is None:
             await merge.finish(
@@ -189,21 +183,14 @@ async def handle_merge(
         except MatcherException:
             raise
         except ActionTimeout:
-            await merge.finish(
-                UniMessage.text("GitHub API 超时，请稍后再试"), fallback=False
-            )
+            await merge.finish("GitHub API 超时，请稍后再试")
         except ActionFailed as e:
             if e.response.status_code != 404:
                 logger.opt(exception=e).error(f"Failed while merge pr: {e}")
-                await merge.finish(
-                    UniMessage.text("未知错误发生，请尝试重试或联系管理员"),
-                    fallback=False,
-                )
+                await merge.finish("未知错误发生，请尝试重试或联系管理员")
         except Exception as e:
             logger.opt(exception=e).error(f"Failed while merge pr: {e}")
-            await merge.finish(
-                UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-            )
+            await merge.finish("未知错误发生，请尝试重试或联系管理员")
 
         try:
             await bot.rest.pulls.async_merge(
@@ -214,15 +201,10 @@ async def handle_merge(
                 commit_title=content or UNSET,
             )
         except ActionTimeout:
-            await merge.finish(
-                UniMessage.text("GitHub API 超时，请稍后再试"), fallback=False
-            )
+            await merge.finish("GitHub API 超时，请稍后再试")
         except ActionFailed as e:
             if e.response.status_code == 403:
-                await merge.finish(
-                    UniMessage.text("权限不足，请尝试使用 /install 安装或刷新授权"),
-                    fallback=False,
-                )
+                await merge.finish("权限不足，请尝试使用 /install 安装或刷新授权")
             elif e.response.status_code == 404:
                 await merge.finish(
                     UniMessage.text(f"未找到 {owner}/{repo}#{number} 对应的 PR"),
@@ -235,14 +217,10 @@ async def handle_merge(
                 )
             # status code 409 not processed
             logger.opt(exception=e).error(f"Failed while merge pr: {e}")
-            await merge.finish(
-                UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-            )
+            await merge.finish("未知错误发生，请尝试重试或联系管理员")
         except Exception as e:
             logger.opt(exception=e).error(f"Failed while merge pr: {e}")
-            await merge.finish(
-                UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-            )
+            await merge.finish("未知错误发生，请尝试重试或联系管理员")
 
     message = f"成功合并了 PR {owner}/{repo}#{number}"
     result = await UniMessage.text(message).send(fallback=False)

@@ -21,7 +21,7 @@ from nonebot_plugin_alconna import Args, Alconna, Arparma, UniMessage, on_alconn
 from src.plugins.github import config
 from src.providers.platform import MESSAGE_INFO
 from src.plugins.github.utils import get_github_bot
-from src.plugins.github.helpers import NO_GITHUB_EVENT
+from src.plugins.github.helpers import NO_GITHUB_EVENT, command_text
 from src.plugins.github.libs.github import ISSUE_REGEX, FULLREPO_REGEX
 from src.plugins.github.dependencies import (
     ISSUE,
@@ -56,8 +56,7 @@ async def parse_arg(
     tag: OPTIONAL_REPLY_TAG,
     result: Arparma,
 ):
-    argument: UniMessage | None = result.query("text")
-    text = argument.extract_plain_text().strip() if argument is not None else ""
+    text = command_text(result.query("text"))
     args = text.split(maxsplit=1)
     # user reply to a issue or pr
     if isinstance(tag, IssueTag | PullRequestTag):
@@ -71,12 +70,9 @@ async def parse_arg(
     elif args:
         if not (matched := re.match(rf"^{FULLREPO_REGEX}#{ISSUE_REGEX}$", args[0])):
             await close.finish(
-                UniMessage.text(
-                    "Issue 或 PR 信息错误！\n请重新发送要关闭的 Issue 或 PR，"
-                    "例如：「/close owner/repo#number」或者"
-                    "「/close owner/repo#number not_planned」"
-                ),
-                fallback=False,
+                "Issue 或 PR 信息错误！\n请重新发送要关闭的 Issue 或 PR，"
+                "例如：「/close owner/repo#number」或者"
+                "「/close owner/repo#number not_planned」"
             )
         state["owner"] = matched["owner"]
         state["repo"] = matched["repo"]
@@ -84,12 +80,9 @@ async def parse_arg(
         state["reason"] = args[1].strip() if len(args) == 2 else None
     else:
         await close.finish(
-            UniMessage.text(
-                "请发送要关闭的 Issue 或 PR，例如："
-                "「/close owner/repo#number」"
-                "或者「/close owner/repo#number not_planned」"
-            ),
-            fallback=False,
+            "请发送要关闭的 Issue 或 PR，例如："
+            "「/close owner/repo#number」"
+            "或者「/close owner/repo#number not_planned」"
         )
 
 
@@ -154,24 +147,15 @@ async def handle_close(
                 )
                 message = f"已关闭 PR {owner}/{repo}#{number}"
     except ActionTimeout:
-        await close.finish(
-            UniMessage.text("GitHub API 超时，请稍后再试"), fallback=False
-        )
+        await close.finish("GitHub API 超时，请稍后再试")
     except ActionFailed as e:
         if e.response.status_code == 403:
-            await close.finish(
-                UniMessage.text("权限不足，请尝试使用 /install 安装或刷新授权"),
-                fallback=False,
-            )
+            await close.finish("权限不足，请尝试使用 /install 安装或刷新授权")
         logger.opt(exception=e).error(f"Failed while close pr: {e}")
-        await close.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
+        await close.finish("未知错误发生，请尝试重试或联系管理员")
     except Exception as e:
         logger.opt(exception=e).error(f"Failed while close pr: {e}")
-        await close.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
+        await close.finish("未知错误发生，请尝试重试或联系管理员")
 
     result = await UniMessage.text(message).send(fallback=False)
 

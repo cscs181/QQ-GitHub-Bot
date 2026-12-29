@@ -71,11 +71,8 @@ async def parse_arg(
     elif len(args) == 2:
         if not (matched := re.match(rf"^{FULLREPO_REGEX}#{ISSUE_REGEX}$", args[0])):
             await comment.finish(
-                UniMessage.text(
-                    "Issue 或 PR 信息错误！\n请重新发送要评论的 Issue 或 PR，"
-                    "例如：「/comment owner/repo#number LGTM」"
-                ),
-                fallback=False,
+                "Issue 或 PR 信息错误！\n请重新发送要评论的 Issue 或 PR，"
+                "例如：「/comment owner/repo#number LGTM」"
             )
         state["owner"] = matched["owner"]
         state["repo"] = matched["repo"]
@@ -83,10 +80,7 @@ async def parse_arg(
         state["content"] = args[1].strip()
     else:
         await comment.finish(
-            UniMessage.text(
-                "请发送要评论的 Issue 或 PR，例如：「/comment owner/repo#number LGTM」"
-            ),
-            fallback=False,
+            "请发送要评论的 Issue 或 PR，例如：「/comment owner/repo#number LGTM」"
         )
 
 
@@ -94,11 +88,8 @@ async def parse_arg(
 async def check_content(state: T_State):
     if not state["content"]:
         await comment.finish(
-            UniMessage.text(
-                "评论内容不能为空！请重新发送要评论的内容\n"
-                "例如：「/comment owner/repo#number LGTM」"
-            ),
-            fallback=False,
+            "评论内容不能为空！请重新发送要评论的内容\n"
+            "例如：「/comment owner/repo#number LGTM」"
         )
 
 
@@ -138,24 +129,15 @@ async def handle_comment(
                 body=content,
             )
     except ActionTimeout:
-        await comment.finish(
-            UniMessage.text("GitHub API 超时，请稍后再试"), fallback=False
-        )
+        await comment.finish("GitHub API 超时，请稍后再试")
     except ActionFailed as e:
         if e.response.status_code == 403:
-            await comment.finish(
-                UniMessage.text("权限不足，请尝试使用 /install 安装或刷新授权"),
-                fallback=False,
-            )
+            await comment.finish("权限不足，请尝试使用 /install 安装或刷新授权")
         logger.opt(exception=e).error(f"Failed while comment issue: {e}")
-        await comment.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
+        await comment.finish("未知错误发生，请尝试重试或联系管理员")
     except Exception as e:
         logger.opt(exception=e).error(f"Failed while comment issue: {e}")
-        await comment.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
+        await comment.finish("未知错误发生，请尝试重试或联系管理员")
 
     message = f"成功评论 {owner}/{repo}#{number}"
     result = await UniMessage.text(message).send(fallback=False)

@@ -19,8 +19,8 @@ from nonebot_plugin_alconna import Args, Alconna, Arparma, UniMessage, on_alconn
 
 from src.plugins.github import config
 from src.providers.platform import MESSAGE_INFO
-from src.plugins.github.helpers import NO_GITHUB_EVENT
 from src.plugins.github.libs.github import FULLREPO_REGEX
+from src.plugins.github.helpers import NO_GITHUB_EVENT, command_text
 from src.plugins.github.cache.message_tag import (
     RepoTag,
     create_message_tag,
@@ -48,8 +48,7 @@ license = on_alconna(
 
 @license.handle()
 async def parse_arg(state: T_State, tag: OPTIONAL_REPLY_TAG, result: Arparma):
-    argument: UniMessage | None = result.query("text")
-    text = argument.extract_plain_text().strip() if argument is not None else ""
+    text = command_text(result.query("text"))
     # if arg is not empty, use arg as full_name
     if full_name := text:
         if not (matched := re.match(rf"^{FULLREPO_REGEX}$", full_name)):
@@ -68,10 +67,7 @@ async def parse_arg(state: T_State, tag: OPTIONAL_REPLY_TAG, result: Arparma):
         state["from_tag"] = True
     else:
         await license.finish(
-            UniMessage.text(
-                "请发送要查看 LICENSE 的仓库全名，例如：「/license owner/repo」"
-            ),
-            fallback=False,
+            "请发送要查看 LICENSE 的仓库全名，例如：「/license owner/repo」"
         )
 
 
@@ -100,23 +96,15 @@ async def handle_content(
             )
             repo_license = resp.parsed_data.license_
     except ActionTimeout:
-        await license.finish(
-            UniMessage.text("GitHub API 超时，请稍后再试"), fallback=False
-        )
+        await license.finish("GitHub API 超时，请稍后再试")
     except ActionFailed as e:
         if e.response.status_code == 404:
-            await license.finish(
-                UniMessage.text("未找到该仓库的许可证"), fallback=False
-            )
+            await license.finish("未找到该仓库的许可证")
         logger.opt(exception=e).error(f"Failed while getting repo license: {e}")
-        await license.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
+        await license.finish("未知错误发生，请尝试重试或联系管理员")
     except Exception as e:
         logger.opt(exception=e).error(f"Failed while getting repo license: {e}")
-        await license.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
+        await license.finish("未知错误发生，请尝试重试或联系管理员")
 
     msg = (
         f"仓库 {owner}/{repo} 的许可证为 {repo_license.name}"

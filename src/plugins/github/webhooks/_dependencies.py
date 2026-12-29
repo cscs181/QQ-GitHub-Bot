@@ -63,8 +63,8 @@ SUBSCRIBERS: TypeAlias = Annotated[list[Subscription], Depends(list_subscribers)
 async def send_subscriber_message(
     target_info: TargetInfo, text: str, tag: Tag, image: bytes | None = None
 ) -> None:
-    bot = await get_target_bot(target_info)
     target = get_delivery_target(target_info)
+    bot = get_target_bot(target)
     receipt = None
     try:
         if image:
@@ -75,22 +75,6 @@ async def send_subscriber_message(
             receipt = await UniMessage.text(text).send(
                 target=target, bot=bot, fallback=False
             )
-    except QQOfficialActionFailed as e:
-        if e.code in (304045, 304046, 304047, 304048, 304049, 304050):
-            return
-        raise
-    await create_sent_message_tags(receipt, tag)
-
-
-async def send_subscriber_image_url(
-    target_info: TargetInfo, image: str, tag: Tag
-) -> None:
-    bot = await get_target_bot(target_info)
-    target = get_delivery_target(target_info)
-    try:
-        receipt = await UniMessage.image(url=image).send(
-            target=target, bot=bot, fallback=False
-        )
     except QQOfficialActionFailed as e:
         if e.code in (304045, 304046, 304047, 304048, 304049, 304050):
             return

@@ -16,13 +16,13 @@ from nonebot.typing import T_State
 from arclet.alconna import AllParam
 from nonebot.adapters.github import ActionTimeout
 from playwright.async_api import Error, TimeoutError
-from nonebot_plugin_alconna import Args, Alconna, Arparma, UniMessage, on_alconna
+from nonebot_plugin_alconna import Args, Alconna, Arparma, on_alconna
 
 from src.plugins.github import config
 from src.plugins.github.libs.renderer import issue_to_image
 from src.providers.platform import TARGET_INFO, MESSAGE_INFO
-from src.plugins.github.helpers import NO_GITHUB_EVENT, image_message
 from src.plugins.github.libs.github import ISSUE_REGEX, FULLREPO_REGEX
+from src.plugins.github.helpers import NO_GITHUB_EVENT, command_text, image_message
 from src.plugins.github.dependencies import (
     ISSUE,
     OPTIONAL_REPLY_TAG,
@@ -50,17 +50,13 @@ content = on_alconna(
 
 @content.handle()
 async def parse_arg(state: T_State, tag: OPTIONAL_REPLY_TAG, result: Arparma):
-    argument: UniMessage | None = result.query("text")
-    text = argument.extract_plain_text().strip() if argument is not None else ""
+    text = command_text(result.query("text"))
     # if arg is not empty, use arg as full_name
     if full_name := text:
         if not (matched := re.match(rf"^{FULLREPO_REGEX}#{ISSUE_REGEX}$", full_name)):
             await content.finish(
-                UniMessage.text(
-                    "Issue 或 PR 信息错误！\n请重新发送要查看的 Issue 或 PR，"
-                    "例如：「/content owner/repo#number」"
-                ),
-                fallback=False,
+                "Issue 或 PR 信息错误！\n请重新发送要查看的 Issue 或 PR，"
+                "例如：「/content owner/repo#number」"
             )
         state["owner"] = matched["owner"]
         state["repo"] = matched["repo"]
@@ -74,10 +70,7 @@ async def parse_arg(state: T_State, tag: OPTIONAL_REPLY_TAG, result: Arparma):
         state["from_tag"] = True
     else:
         await content.finish(
-            UniMessage.text(
-                "请发送要查看的 Issue 或 PR，例如：「/content owner/repo#number」"
-            ),
-            fallback=False,
+            "请发送要查看的 Issue 或 PR，例如：「/content owner/repo#number」"
         )
 
 
@@ -113,22 +106,14 @@ async def handle_content(
         async with context() as bot:
             img = await issue_to_image(bot, issue_info)
     except ActionTimeout:
-        await content.finish(
-            UniMessage.text("GitHub API 超时，请稍后再试"), fallback=False
-        )
+        await content.finish("GitHub API 超时，请稍后再试")
     except TimeoutError:
-        await content.finish(
-            UniMessage.text("生成图片超时！请稍后再试"), fallback=False
-        )
+        await content.finish("生成图片超时！请稍后再试")
     except Error:
-        await content.finish(
-            UniMessage.text("生成图片出错！请稍后再试"), fallback=False
-        )
+        await content.finish("生成图片出错！请稍后再试")
     except Exception as e:
         logger.opt(exception=e).error(f"Failed while generating issue image: {e}")
-        await content.finish(
-            UniMessage.text("生成图片出错！请稍后再试"), fallback=False
-        )
+        await content.finish("生成图片出错！请稍后再试")
 
     result = await (await image_message(img, target_info)).send(fallback=False)
 

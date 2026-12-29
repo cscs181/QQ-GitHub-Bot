@@ -40,9 +40,7 @@ link = on_alconna(
 @link.handle()
 async def handle_no_reply(tag: OPTIONAL_REPLY_TAG):
     if tag is None:
-        await link.finish(
-            UniMessage.text("请回复 GitHub 相关消息来获取链接"), fallback=False
-        )
+        await link.finish("请回复 GitHub 相关消息来获取链接")
 
 
 @link.handle()

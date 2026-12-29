@@ -68,12 +68,9 @@ async def parse_arg(
     elif args:
         if not (matched := re.match(rf"^{FULLREPO_REGEX}#{ISSUE_REGEX}$", args[0])):
             await approve.finish(
-                UniMessage.text(
-                    "PR 信息错误！\n请重新发送要批准的 PR，"
-                    "例如：「/approve owner/repo#number」或者"
-                    "「/approve owner/repo#number LGTM」"
-                ),
-                fallback=False,
+                "PR 信息错误！\n请重新发送要批准的 PR，"
+                "例如：「/approve owner/repo#number」或者"
+                "「/approve owner/repo#number LGTM」"
             )
         state["owner"] = matched["owner"]
         state["repo"] = matched["repo"]
@@ -81,11 +78,8 @@ async def parse_arg(
         state["content"] = args[1].strip() if len(args) == 2 else None
     else:
         await approve.finish(
-            UniMessage.text(
-                "请发送要批准的 PR，例如："
-                "「/approve owner/repo#number」或者「/approve owner/repo#number LGTM」"
-            ),
-            fallback=False,
+            "请发送要批准的 PR，例如："
+            "「/approve owner/repo#number」或者「/approve owner/repo#number LGTM」"
         )
 
 
@@ -93,12 +87,9 @@ async def parse_arg(
 async def check_issue(state: T_State, issue: ISSUE):
     if not issue.pull_request:
         await approve.finish(
-            UniMessage.text(
-                "该 issue 不是 PR！\n请重新发送要批准的 PR，"
-                "例如：「/approve owner/repo#number」或者"
-                "「/approve owner/repo#number LGTM」"
-            ),
-            fallback=False,
+            "该 issue 不是 PR！\n请重新发送要批准的 PR，"
+            "例如：「/approve owner/repo#number」或者"
+            "「/approve owner/repo#number LGTM」"
         )
 
 
@@ -129,34 +120,19 @@ async def handle_approve(
                 body=content or UNSET,
             )
     except ActionTimeout:
-        await approve.finish(
-            UniMessage.text("GitHub API 超时，请稍后再试"), fallback=False
-        )
+        await approve.finish("GitHub API 超时，请稍后再试")
     except ActionFailed as e:
         if e.response.status_code == 403:
-            await approve.finish(
-                UniMessage.text("权限不足，请尝试使用 /install 安装或刷新授权"),
-                fallback=False,
-            )
+            await approve.finish("权限不足，请尝试使用 /install 安装或刷新授权")
         elif e.response.status_code == 404:
-            await approve.finish(
-                UniMessage.text("批准 PR 失败，可能是因为 PR 已经被合并或关闭"),
-                fallback=False,
-            )
+            await approve.finish("批准 PR 失败，可能是因为 PR 已经被合并或关闭")
         elif e.response.status_code == 422:
-            await approve.finish(
-                UniMessage.text("批准 PR 失败，可能是因为不能批准自己的 PR"),
-                fallback=False,
-            )
+            await approve.finish("批准 PR 失败，可能是因为不能批准自己的 PR")
         logger.opt(exception=e).error(f"Failed while approve pr: {e}")
-        await approve.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
+        await approve.finish("未知错误发生，请尝试重试或联系管理员")
     except Exception as e:
         logger.opt(exception=e).error(f"Failed while approve pr: {e}")
-        await approve.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
+        await approve.finish("未知错误发生，请尝试重试或联系管理员")
 
     message = f"成功批准了 PR {owner}/{repo}#{number}"
     result = await UniMessage.text(message).send(fallback=False)

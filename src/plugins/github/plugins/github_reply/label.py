@@ -63,10 +63,7 @@ async def parse_arg(
     try:
         args = shlex.split(text)
     except ValueError:
-        await label.finish(
-            UniMessage.text("标签参数的引号不匹配，请重新发送"),
-            fallback=False,
-        )
+        await label.finish("标签参数的引号不匹配，请重新发送")
     # user reply to a issue or pr
     if isinstance(tag, IssueTag | PullRequestTag):
         state["owner"] = tag.owner
@@ -79,11 +76,8 @@ async def parse_arg(
     elif args:
         if not (matched := re.match(rf"^{FULLREPO_REGEX}#{ISSUE_REGEX}$", args[0])):
             await label.finish(
-                UniMessage.text(
-                    "Issue 或 PR 信息错误！\n请重新发送要添加标签的 Issue 或 PR，"
-                    "例如：「/label owner/repo#number bug」"
-                ),
-                fallback=False,
+                "Issue 或 PR 信息错误！\n请重新发送要添加标签的 Issue 或 PR，"
+                "例如：「/label owner/repo#number bug」"
             )
         state["owner"] = matched["owner"]
         state["repo"] = matched["repo"]
@@ -91,10 +85,7 @@ async def parse_arg(
         state["labels"] = args[1:]
     else:
         await label.finish(
-            UniMessage.text(
-                "请发送要添加标签的 Issue 或 PR，例如：「/label owner/repo#number bug」"
-            ),
-            fallback=False,
+            "请发送要添加标签的 Issue 或 PR，例如：「/label owner/repo#number bug」"
         )
 
 
@@ -111,13 +102,9 @@ async def check_labels(state: T_State, session: Uninfo, matcher: Matcher):
     try:
         labels = shlex.split(response)
     except ValueError:
-        await label.finish(
-            UniMessage.text("标签参数的引号不匹配，已取消添加"), fallback=False
-        )
+        await label.finish("标签参数的引号不匹配，已取消添加")
     if not labels:
-        await label.finish(
-            UniMessage.text("添加的标签不能为空，已取消添加"), fallback=False
-        )
+        await label.finish("添加的标签不能为空，已取消添加")
     state["labels"] = labels
 
 
@@ -157,24 +144,15 @@ async def handle_label(
                 labels=labels,
             )
     except ActionTimeout:
-        await label.finish(
-            UniMessage.text("GitHub API 超时，请稍后再试"), fallback=False
-        )
+        await label.finish("GitHub API 超时，请稍后再试")
     except ActionFailed as e:
         if e.response.status_code == 403:
-            await label.finish(
-                UniMessage.text("权限不足，请尝试使用 /install 安装或刷新授权"),
-                fallback=False,
-            )
+            await label.finish("权限不足，请尝试使用 /install 安装或刷新授权")
         logger.opt(exception=e).error(f"Failed while label issue: {e}")
-        await label.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
+        await label.finish("未知错误发生，请尝试重试或联系管理员")
     except Exception as e:
         logger.opt(exception=e).error(f"Failed while label issue: {e}")
-        await label.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
+        await label.finish("未知错误发生，请尝试重试或联系管理员")
 
     message = f"成功为 {owner}/{repo}#{number} 添加了标签 {', '.join(labels)}"
     result = await UniMessage.text(message).send(fallback=False)

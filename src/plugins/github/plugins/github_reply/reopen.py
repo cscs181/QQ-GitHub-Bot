@@ -20,7 +20,7 @@ from nonebot_plugin_alconna import Args, Alconna, Arparma, UniMessage, on_alconn
 from src.plugins.github import config
 from src.providers.platform import MESSAGE_INFO
 from src.plugins.github.utils import get_github_bot
-from src.plugins.github.helpers import NO_GITHUB_EVENT
+from src.plugins.github.helpers import NO_GITHUB_EVENT, command_text
 from src.plugins.github.libs.github import ISSUE_REGEX, FULLREPO_REGEX
 from src.plugins.github.dependencies import (
     ISSUE,
@@ -50,17 +50,13 @@ reopen = on_alconna(
 
 @reopen.handle()
 async def parse_arg(state: T_State, tag: OPTIONAL_REPLY_TAG, result: Arparma):
-    argument: UniMessage | None = result.query("text")
-    text = argument.extract_plain_text().strip() if argument is not None else ""
+    text = command_text(result.query("text"))
     # if arg is not empty, use arg as full_name
     if full_name := text:
         if not (matched := re.match(rf"^{FULLREPO_REGEX}#{ISSUE_REGEX}$", full_name)):
             await reopen.finish(
-                UniMessage.text(
-                    "Issue 或 PR 信息错误！\n请重新发送要重新开启的 Issue 或 PR，"
-                    "例如：「/reopen owner/repo#number」"
-                ),
-                fallback=False,
+                "Issue 或 PR 信息错误！\n请重新发送要重新开启的 Issue 或 PR，"
+                "例如：「/reopen owner/repo#number」"
             )
         state["owner"] = matched["owner"]
         state["repo"] = matched["repo"]
@@ -74,10 +70,7 @@ async def parse_arg(state: T_State, tag: OPTIONAL_REPLY_TAG, result: Arparma):
         state["from_tag"] = True
     else:
         await reopen.finish(
-            UniMessage.text(
-                "请发送要重新开启的 Issue 或 PR，例如：「/reopen owner/repo#number」"
-            ),
-            fallback=False,
+            "请发送要重新开启的 Issue 或 PR，例如：「/reopen owner/repo#number」"
         )
 
 
@@ -124,24 +117,15 @@ async def handle_reopen(
                 )
                 message = f"已重新开启 PR {owner}/{repo}#{number}"
     except ActionTimeout:
-        await reopen.finish(
-            UniMessage.text("GitHub API 超时，请稍后再试"), fallback=False
-        )
+        await reopen.finish("GitHub API 超时，请稍后再试")
     except ActionFailed as e:
         if e.response.status_code == 403:
-            await reopen.finish(
-                UniMessage.text("权限不足，请尝试使用 /install 安装或刷新授权"),
-                fallback=False,
-            )
+            await reopen.finish("权限不足，请尝试使用 /install 安装或刷新授权")
         logger.opt(exception=e).error(f"Failed while reopen issue/pr: {e}")
-        await reopen.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
+        await reopen.finish("未知错误发生，请尝试重试或联系管理员")
     except Exception as e:
         logger.opt(exception=e).error(f"Failed while reopen issue/pr: {e}")
-        await reopen.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
+        await reopen.finish("未知错误发生，请尝试重试或联系管理员")
 
     result = await UniMessage.text(message).send(fallback=False)
 

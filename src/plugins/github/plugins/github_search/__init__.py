@@ -134,29 +134,17 @@ async def do_search(state: T_State, context: GITHUB_PUBLIC_CONTEXT):
                     for item in repo_result.items
                 ]
     except ActionTimeout:
-        await search.finish(
-            UniMessage.text("GitHub API 超时，请稍后再试"), fallback=False
-        )
+        await search.finish("GitHub API 超时，请稍后再试")
     except ActionFailed as e:
         if e.response.status_code == 401:
-            await search.finish(
-                UniMessage.text("你的 GitHub 帐号授权已过期，请使用 /auth 进行刷新"),
-                fallback=False,
-            )
+            await search.finish("你的 GitHub 帐号授权已过期，请使用 /auth 进行刷新")
         if e.response.status_code in {403, 429}:
-            await search.finish(
-                UniMessage.text("GitHub API 调用次数超过限制，请稍后再试"),
-                fallback=False,
-            )
+            await search.finish("GitHub API 调用次数超过限制，请稍后再试")
         logger.opt(exception=e).error(f"Failed while searching {kind}: {e}")
-        await search.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
+        await search.finish("未知错误发生，请尝试重试或联系管理员")
     except Exception as e:
         logger.opt(exception=e).error(f"Failed while searching {kind}: {e}")
-        await search.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
+        await search.finish("未知错误发生，请尝试重试或联系管理员")
 
     if not entries:
         await search.finish(

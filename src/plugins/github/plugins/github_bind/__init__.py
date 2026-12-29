@@ -1,7 +1,5 @@
 """GitHub 群仓库绑定。"""
 
-import re
-
 from nonebot import logger
 from nonebot.typing import T_State
 from nonebot.matcher import Matcher
@@ -13,8 +11,7 @@ from nonebot_plugin_alconna import Args, Match, Alconna, UniMessage, on_alconna
 from src.plugins.github import config
 from src.plugins.github.models import Group
 from src.providers.platform import GROUP_INFO
-from src.plugins.github.libs.github import FULLREPO_REGEX
-from src.plugins.github.dependencies.cancellation import wait_for_text, is_cancellation
+from src.plugins.github.dependencies.repo import read_repo_name
 from src.plugins.github.dependencies import (
     GROUP,
     BINDED_GROUP,
@@ -60,22 +57,7 @@ async def process_repo(
         await bind.finish(
             UniMessage.text(f"当前已绑定仓库：{group.bind_repo}"), fallback=False
         )
-    if not name:
-        await UniMessage.text("请发送要绑定的仓库全名，例如：「owner/repo」").send(
-            fallback=False
-        )
-        name = await wait_for_text(session, matcher)
-    while True:
-        if is_cancellation(name):
-            await bind.finish(UniMessage.text("已取消"), fallback=False)
-        if matched := re.fullmatch(FULLREPO_REGEX, name):
-            state["owner"], state["repo"] = matched["owner"], matched["repo"]
-            return
-        await UniMessage.text(
-            f"仓库名 {name} 错误！\n请重新发送正确的仓库名，"
-            "例如：「owner/repo」\n或发送「取消」以取消"
-        ).send(fallback=False)
-        name = await wait_for_text(session, matcher)
+    state["owner"], state["repo"] = await read_repo_name(name, "绑定", session, matcher)
 
 
 @bind.handle()
@@ -87,9 +69,7 @@ async def handle_bind(
         await Group.create_or_update_by_info(group_info, bind_repo=f"{owner}/{repo}")
     except Exception as e:
         logger.opt(exception=e).error(f"Failed while binding group: {e}")
-        await bind.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
+        await bind.finish("未知错误发生，请尝试重试或联系管理员")
     await bind.finish(
         UniMessage.text(f"本群成功绑定仓库 {owner}/{repo} ！"), fallback=False
     )
@@ -112,7 +92,5 @@ async def process_unbind(group: BINDED_GROUP):
         await group.unbind()
     except Exception as e:
         logger.opt(exception=e).error(f"Failed while unbind group: {e}")
-        await unbind.finish(
-            UniMessage.text("未知错误发生，请尝试重试或联系管理员"), fallback=False
-        )
-    await unbind.finish(UniMessage.text("成功解绑仓库！"), fallback=False)
+        await unbind.finish("未知错误发生，请尝试重试或联系管理员")
+    await unbind.finish("成功解绑仓库！")

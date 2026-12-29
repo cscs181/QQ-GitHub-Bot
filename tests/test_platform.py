@@ -125,11 +125,12 @@ async def test_legacy_subscription_never_chooses_first_of_multiple_bots(monkeypa
     adapter = nonebot.get_adapter(Adapter)
     first, second = Bot(adapter, "1001"), Bot(adapter, "1002")
     info = QQGroupInfo(type=platform.TargetType.QQ_GROUP, qq_group_id=100)
+    target = platform.get_delivery_target(info)
     monkeypatch.setattr(platform, "get_bots", lambda: {"1001": first, "1002": second})
     with pytest.raises(ValueError, match="离线或不唯一"):
-        await platform.get_target_bot(info)
+        platform.get_target_bot(target)
     monkeypatch.setattr(platform, "get_bots", lambda: {"1001": first})
-    assert await platform.get_target_bot(info) is first
+    assert platform.get_target_bot(target) is first
 
 
 async def test_pinned_offline_subscription_does_not_switch_accounts(monkeypatch):
@@ -146,4 +147,4 @@ async def test_pinned_offline_subscription_does_not_switch_accounts(monkeypatch)
     )
     monkeypatch.setattr(platform, "get_bots", lambda: {"1002": other})
     with pytest.raises(ValueError, match="离线或不唯一"):
-        await platform.get_target_bot(info)
+        platform.get_target_bot(platform.get_delivery_target(info))
