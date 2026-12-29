@@ -207,14 +207,12 @@ async def test_code_search_alias_requires_authorization_before_waiting(
         }
 
     monkeypatch.setattr(adapter, "_call_api", wire)
-    event = MessageEvent.parse_event(
-        {
-            "message_id": 801,
-            "date": 1700000000,
-            "chat": {"id": 42, "type": "private", "first_name": "Test"},
-            "from": {"id": 42, "is_bot": False, "first_name": "Test"},
-            "text": command,
-        }
-    )
+    event = MessageEvent.parse_event({
+        "message_id": 801,
+        "date": 1700000000,
+        "chat": {"id": 42, "type": "private", "first_name": "Test"},
+        "from": {"id": 42, "is_bot": False, "first_name": "Test"},
+        "text": command,
+    })
     await handle_event(bot, event)
     assert outputs == ["你还没有绑定 GitHub 帐号，请私聊使用 /install 进行安装"]

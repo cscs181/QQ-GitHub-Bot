@@ -7,19 +7,17 @@ import nonebot
 def telegram_event(text, *, chat=None, user=42, message=101):
     from nonebot.adapters.telegram.event import MessageEvent
 
-    return MessageEvent.parse_event(
-        {
-            "message_id": message,
-            "date": 1700000000,
-            "chat": (
-                {"id": user, "type": "private", "first_name": "Test"}
-                if chat is None
-                else {"id": chat, "type": "group", "title": "Test"}
-            ),
-            "from": {"id": user, "is_bot": False, "first_name": "Test"},
-            "text": text,
-        }
-    )
+    return MessageEvent.parse_event({
+        "message_id": message,
+        "date": 1700000000,
+        "chat": (
+            {"id": user, "type": "private", "first_name": "Test"}
+            if chat is None
+            else {"id": chat, "type": "group", "title": "Test"}
+        ),
+        "from": {"id": user, "is_bot": False, "first_name": "Test"},
+        "text": text,
+    })
 
 
 async def test_telegram_auth_command_runs_through_native_event_pipeline(
@@ -73,29 +71,27 @@ async def test_telegram_auth_command_runs_through_native_event_pipeline(
 def discord_event(text):
     from nonebot.adapters.discord.event import DirectMessageCreateEvent
 
-    return DirectMessageCreateEvent.model_validate(
-        {
-            "id": "201",
-            "channel_id": "4200",
-            "author": {
-                "id": "42",
-                "username": "Test",
-                "discriminator": "0",
-                "avatar": None,
-            },
-            "content": text,
-            "timestamp": "2024-01-01T00:00:00Z",
-            "edited_timestamp": None,
-            "tts": False,
-            "mention_everyone": False,
-            "mentions": [],
-            "mention_roles": [],
-            "attachments": [],
-            "embeds": [],
-            "pinned": False,
-            "type": 0,
-        }
-    )
+    return DirectMessageCreateEvent.model_validate({
+        "id": "201",
+        "channel_id": "4200",
+        "author": {
+            "id": "42",
+            "username": "Test",
+            "discriminator": "0",
+            "avatar": None,
+        },
+        "content": text,
+        "timestamp": "2024-01-01T00:00:00Z",
+        "edited_timestamp": None,
+        "tts": False,
+        "mention_everyone": False,
+        "mentions": [],
+        "mention_roles": [],
+        "attachments": [],
+        "embeds": [],
+        "pinned": False,
+        "type": 0,
+    })
 
 
 async def test_discord_auth_command_runs_through_native_event_pipeline(
@@ -119,14 +115,12 @@ async def test_discord_auth_command_runs_through_native_event_pipeline(
     async def wire(current, api, **data):
         calls.append((api, data))
         assert api == "create_message"
-        return MessageGet.model_validate(
-            {
-                **event.model_dump(),
-                "id": "90201",
-                "content": data["content"],
-                "author": bot.self_info.model_dump(),
-            }
-        )
+        return MessageGet.model_validate({
+            **event.model_dump(),
+            "id": "90201",
+            "content": data["content"],
+            "author": bot.self_info.model_dump(),
+        })
 
     monkeypatch.setattr(adapter, "_call_api", wire)
     await handle_event(bot, event)
@@ -254,14 +248,12 @@ async def test_qq_waiter_continuation_uses_latest_message(monkeypatch, cancel):
 
     monkeypatch.setattr(adapter, "_call_api", wire)
     events = [
-        C2CMessageCreateEvent.model_validate(
-            {
-                "id": message_id,
-                "content": text,
-                "timestamp": "2026-10-26T00:00:00Z",
-                "author": {"id": "42", "user_openid": "42"},
-            }
-        )
+        C2CMessageCreateEvent.model_validate({
+            "id": message_id,
+            "content": text,
+            "timestamp": "2026-10-26T00:00:00Z",
+            "author": {"id": "42", "user_openid": "42"},
+        })
         for message_id, text in (
             ("701", "/waiter_probe"),
             ("702", "继续"),
@@ -297,16 +289,14 @@ async def test_qq_native_reply_reference_survives_missing_reply_body():
 
     from src.providers.platform import optional_reply_message
 
-    event = MessageCreateEvent.model_validate(
-        {
-            "id": "601",
-            "channel_id": "600",
-            "guild_id": "60",
-            "author": {"id": "42", "username": "Test"},
-            "content": "/link",
-            "message_reference": {"message_id": "60001"},
-        }
-    )
+    event = MessageCreateEvent.model_validate({
+        "id": "601",
+        "channel_id": "600",
+        "guild_id": "60",
+        "author": {"id": "42", "username": "Test"},
+        "content": "/link",
+        "message_reference": {"message_id": "60001"},
+    })
     bot = Bot(
         nonebot.get_adapter(Adapter),
         "1003",
@@ -365,12 +355,10 @@ async def test_group_permission_denies_unknown_role_and_accepts_native_admin(
         "sender": {"user_id": 42, "nickname": "Test"},
     }
     unknown = GroupMessageEvent.model_validate(base)
-    admin = GroupMessageEvent.model_validate(
-        {
-            **base,
-            "user_id": 43,
-            "sender": {"user_id": 43, "nickname": "Admin", "role": "admin"},
-        }
-    )
+    admin = GroupMessageEvent.model_validate({
+        **base,
+        "user_id": 43,
+        "sender": {"user_id": 43, "nickname": "Admin", "role": "admin"},
+    })
     assert await GROUP_SUPERPERM(bot, unknown) is False
     assert await GROUP_SUPERPERM(bot, admin) is True

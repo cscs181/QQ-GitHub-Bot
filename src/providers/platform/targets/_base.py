@@ -50,8 +50,7 @@ class TargetRoute(BaseModel):
             extra={
                 key: value
                 for key, value in target.extra.items()
-                if key
-                not in {
+                if key not in {
                     "adapter",
                     "scope",
                     "platforms",

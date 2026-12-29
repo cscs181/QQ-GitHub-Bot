@@ -20,8 +20,6 @@ from nonebot_plugin_uninfo import Session, UniSession
 from nonebot_plugin_alconna.uniseg.tools import reply_fetch
 from nonebot_plugin_alconna import Target, get_target, get_message_id
 
-from .targets import QQUserInfo
-from .targets import QQGroupInfo
 from .targets import UserInfo as UserInfo
 from .targets import GroupInfo as GroupInfo
 from .targets import TargetInfo as TargetInfo
@@ -29,6 +27,8 @@ from .targets import TargetType as TargetType
 from .targets import TargetRoute as TargetRoute
 from .messages import MessageInfo as MessageInfo
 from .targets import (
+    QQUserInfo,
+    QQGroupInfo,
     QQGuildUserInfo,
     PlatformUserInfo,
     PlatformGroupInfo,
