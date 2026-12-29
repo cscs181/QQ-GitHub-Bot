@@ -43,7 +43,7 @@ nonemoji = "^0.1.2"
 pre-commit = "^3.1.0"
 nonebug = ">=0.4,<0.5"
 pytest-asyncio = ">=1,<2"
-nonebot-adapter-telegram = ">=0.1.0b20,<0.2"
+nonebot-adapter-telegram = "^0.1.0"
 nonebot-adapter-discord = ">=1.1.9,<2"
 
 [tool.poetry.group.deploy.dependencies]
