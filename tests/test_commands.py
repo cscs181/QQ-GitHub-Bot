@@ -122,6 +122,20 @@ async def test_label_preserves_quoted_tag_with_spaces():
     )
 
 
+async def test_unlabel_reply_keeps_full_label_name():
+    from src.plugins.github.cache.message_tag import IssueTag
+    from src.plugins.github.plugins.github_reply import unlabel
+
+    state = {}
+    await unlabel.parse_arg(
+        state=state,
+        user=None,
+        tag=IssueTag(owner="octocat", repo="Hello-World", number=12, is_receive=False),
+        result=parse(unlabel.unlabel, "/unlabel help wanted"),
+    )
+    assert state["label"] == "help wanted"
+
+
 @pytest.mark.parametrize(
     ("text", "expected"), [("/release", "v1.0"), ("/release v2.0", "v2.0")]
 )

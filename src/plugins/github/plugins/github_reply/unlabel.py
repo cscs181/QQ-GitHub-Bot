@@ -56,17 +56,16 @@ async def parse_arg(
     result: Arparma,
 ):
     text = command_text(result.query("text"))
-    args = text.split(maxsplit=1)
     # user reply to a issue or pr
     if isinstance(tag, IssueTag | PullRequestTag):
         state["owner"] = tag.owner
         state["repo"] = tag.repo
         state["issue"] = tag.number
-        state["label"] = args[0] if args else None
+        state["label"] = text
         state["is_pr"] = isinstance(tag, PullRequestTag)
         state["from_tag"] = True
     # user send both issue and label
-    elif len(args) == 2:
+    elif len(args := text.split(maxsplit=1)) == 2:
         if not (matched := re.match(rf"^{FULLREPO_REGEX}#{ISSUE_REGEX}$", args[0])):
             await unlabel.finish(
                 UniMessage.text(
