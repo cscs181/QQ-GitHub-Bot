@@ -15,9 +15,18 @@ from pydantic import TypeAdapter
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.orm import Mapped, mapped_column
 from nonebot_plugin_orm import Model, get_session
-from sqlalchemy import Index, String, UniqueConstraint, case
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, insert
-from sqlalchemy import func, select, update, distinct, bindparam
+from sqlalchemy import (
+    Index,
+    String,
+    UniqueConstraint,
+    case,
+    func,
+    select,
+    update,
+    distinct,
+    bindparam,
+)
 
 from src.providers.platform import TargetInfo, TargetRoute
 
@@ -76,16 +85,14 @@ class Subscription(Model):
 
         info = cast(TargetInfo, info)
 
-        insert_sql = insert(cls).values(
-            [
-                {
-                    "subscriber": info.model_dump(),
-                    "route": info.route.model_dump(mode="json") if info.route else None,
-                    **subscription,
-                }
-                for subscription in subsciptions
-            ]
-        )
+        insert_sql = insert(cls).values([
+            {
+                "subscriber": info.model_dump(),
+                "route": info.route.model_dump(mode="json") if info.route else None,
+                **subscription,
+            }
+            for subscription in subsciptions
+        ])
 
         # create new actions
         merge_action = insert_sql.excluded.action + cls.action
@@ -183,7 +190,8 @@ class Subscription(Model):
         info = cast(TargetInfo, info)
 
         clear_sql = (
-            update(cls).where(
+            update(cls)
+            .where(
                 cls.subscriber == info.model_dump(),
                 cls.owner == owner,
                 cls.repo == repo,
