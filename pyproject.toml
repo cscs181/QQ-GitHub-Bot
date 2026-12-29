@@ -20,8 +20,8 @@ nonebot-plugin-orm = "^0.7.0"
 nonebot-plugin-alconna = { git = "https://github.com/shoucandanghehe/plugin-alconna.git", rev = "8f619866117067435726f4a7ae48d81406c7ad77" }
 # Preserve AllParam input until ArcletProject/Alconna#110 is released.
 arclet-alconna = { git = "https://github.com/shoucandanghehe/Alconna.git", rev = "aa930bd66b4d6fde7df029639a8cac3b6434029f" }
-# Isolate sessions by bot and Discord channel until RF-Tar-Railt/nonebot-plugin-uninfo#50 is released.
-nonebot-plugin-uninfo = { git = "https://github.com/shoucandanghehe/nonebot-plugin-uninfo.git", rev = "a31a555b0dbbfbd1edf0d6890df1a0e48ba4c72f" }
+# Keep QQ private scenes and session isolation until RF-Tar-Railt/nonebot-plugin-uninfo#49 and #50 are released.
+nonebot-plugin-uninfo = { git = "https://github.com/shoucandanghehe/nonebot-plugin-uninfo.git", rev = "fbeac60845ed372a0ff5fc5c71e801572b06810d" }
 nonebot-plugin-waiter = "^0.8.1"
 nonebot-adapter-qq = "^1.7.2"
 nonebot-plugin-sentry = "^2.0.0"

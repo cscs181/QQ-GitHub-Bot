@@ -23,7 +23,7 @@ from nonebot_plugin_alconna import Args, Alconna, Arparma, UniMessage, on_alconn
 from src.plugins.github import config
 from src.providers.platform import MESSAGE_INFO
 from src.plugins.github.utils import get_github_bot
-from src.plugins.github.helpers import NO_GITHUB_EVENT
+from src.plugins.github.helpers import NO_GITHUB_EVENT, command_text
 from src.plugins.github.dependencies.cancellation import wait_for_text
 from src.plugins.github.libs.github import ISSUE_REGEX, FULLREPO_REGEX
 from src.plugins.github.dependencies import (
@@ -59,8 +59,7 @@ async def parse_arg(
     tag: OPTIONAL_REPLY_TAG,
     result: Arparma,
 ):
-    argument: UniMessage | None = result.query("text")
-    text = argument.extract_plain_text().strip() if argument is not None else ""
+    text = command_text(result.query("text"))
     try:
         args = shlex.split(text)
     except ValueError:

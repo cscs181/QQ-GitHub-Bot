@@ -12,8 +12,8 @@ __author__ = "yanyongyu"
 import asyncio
 from datetime import timedelta
 
-from nonebot import logger, on_type
 from nonebot.params import Depends
+from nonebot import logger, on_type
 from nonebot.adapters.github import Event
 from nonebot.plugin import PluginMetadata
 from nonebot.adapters.github.utils import get_attr_or_item
@@ -26,7 +26,7 @@ from ._dependencies import (
     SUBSCRIBERS,
     SEND_INTERVAL,
     Throttle,
-    send_subscriber_text,
+    send_subscriber_message,
 )
 
 __plugin_meta__ = PluginMetadata(
@@ -60,7 +60,7 @@ async def handle_unknown_event(
     tag = RepoTag(owner=owner, repo=repo, is_receive=False)
     for target in subscribers:
         try:
-            await send_subscriber_text(target.to_subscriber_info(), message, tag)
+            await send_subscriber_message(target.to_subscriber_info(), message, tag)
         except Exception as e:
             logger.opt(exception=e).warning(
                 "Send message to subscriber failed: {e}",

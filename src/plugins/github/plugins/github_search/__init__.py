@@ -19,7 +19,7 @@ from nonebot_plugin_alconna import (
 )
 
 from src.plugins.github import config
-from src.plugins.github.helpers import NO_GITHUB_EVENT
+from src.plugins.github.helpers import NO_GITHUB_EVENT, command_text
 from src.plugins.github.dependencies.cancellation import wait_for_text
 from src.plugins.github.dependencies import AUTHORIZED_USER, GITHUB_PUBLIC_CONTEXT
 
@@ -84,7 +84,7 @@ async def parse_query(
     content = (
         result.query(f"{kind}.query") if result.subcommands else result.query("query")
     )
-    query = content.extract_plain_text().strip() if content is not None else ""
+    query = command_text(content)
     subject = {"code": "内容", "repo": "仓库", "user": "用户"}[kind]
     if not query:
         await UniMessage.text(f"请发送想要搜索的{subject}").send(fallback=False)

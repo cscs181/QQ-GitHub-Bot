@@ -23,12 +23,7 @@ from src.plugins.github.utils import get_github_bot
 from src.plugins.github.libs.renderer import issue_opened_to_image
 from src.plugins.github.cache.message_tag import IssueTag, PullRequestTag
 
-from ._dependencies import (
-    SUBSCRIBERS,
-    SEND_INTERVAL,
-    send_subscriber_text,
-    send_subscriber_image,
-)
+from ._dependencies import SUBSCRIBERS, SEND_INTERVAL, send_subscriber_message
 
 __plugin_meta__ = PluginMetadata(
     "GitHub Issue/PullRequest 创建事件通知",
@@ -93,12 +88,9 @@ async def handle_issue_opened_event(
 
     for target in subscribers:
         try:
-            if image is not None:
-                await send_subscriber_image(target.to_subscriber_info(), image, tag)
-            else:
-                await send_subscriber_text(
-                    target.to_subscriber_info(), fallback_message, tag
-                )
+            await send_subscriber_message(
+                target.to_subscriber_info(), fallback_message, tag, image
+            )
         except Exception as e:
             logger.opt(exception=e).warning(
                 "Send message to subscriber failed: {e}",

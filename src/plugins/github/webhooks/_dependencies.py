@@ -10,12 +10,14 @@
 __author__ = "yanyongyu"
 
 from datetime import timedelta
+from contextlib import suppress
 from typing import Generic, TypeVar, Annotated, TypeAlias
 
 from nonebot.params import Depends
 from nonebot.matcher import Matcher
 from nonebot.adapters.github import Event
 from nonebot_plugin_alconna import UniMessage
+from nonebot_plugin_alconna.uniseg import SerializeFailed
 from nonebot.adapters.github.utils import get_attr_or_item
 from nonebot.adapters.qq.exception import ActionFailed as QQOfficialActionFailed
 
@@ -58,29 +60,21 @@ async def list_subscribers(event_info: EVENT_INFO) -> list[Subscription]:
 SUBSCRIBERS: TypeAlias = Annotated[list[Subscription], Depends(list_subscribers)]
 
 
-async def send_subscriber_text(target_info: TargetInfo, text: str, tag: Tag) -> None:
-    bot = await get_target_bot(target_info)
-    target = get_delivery_target(target_info)
-    try:
-        receipt = await UniMessage.text(text).send(
-            target=target, bot=bot, fallback=False
-        )
-    except QQOfficialActionFailed as e:
-        if e.code in (304045, 304046, 304047, 304048, 304049, 304050):
-            return
-        raise
-    await create_sent_message_tags(receipt, tag)
-
-
-async def send_subscriber_image(
-    target_info: TargetInfo, image: bytes, tag: Tag
+async def send_subscriber_message(
+    target_info: TargetInfo, text: str, tag: Tag, image: bytes | None = None
 ) -> None:
     bot = await get_target_bot(target_info)
     target = get_delivery_target(target_info)
+    receipt = None
     try:
-        receipt = await (await image_message(image, target_info)).send(
-            target=target, bot=bot, fallback=False
-        )
+        if image:
+            message = await image_message(image, target_info)
+            with suppress(SerializeFailed):
+                receipt = await message.send(target=target, bot=bot, fallback=False)
+        if receipt is None:
+            receipt = await UniMessage.text(text).send(
+                target=target, bot=bot, fallback=False
+            )
     except QQOfficialActionFailed as e:
         if e.code in (304045, 304046, 304047, 304048, 304049, 304050):
             return

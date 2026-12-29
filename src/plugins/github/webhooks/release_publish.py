@@ -19,12 +19,7 @@ from src.plugins.github import config
 from src.plugins.github.cache.message_tag import ReleaseTag
 from src.plugins.github.libs.opengraph import get_opengraph_image
 
-from ._dependencies import (
-    SUBSCRIBERS,
-    SEND_INTERVAL,
-    send_subscriber_text,
-    send_subscriber_image,
-)
+from ._dependencies import SUBSCRIBERS, SEND_INTERVAL, send_subscriber_message
 
 __plugin_meta__ = PluginMetadata(
     "GitHub Release 发布事件通知",
@@ -55,12 +50,9 @@ async def handle_release_published_event(
 
     for target in subscribers:
         try:
-            if image:
-                await send_subscriber_image(target.to_subscriber_info(), image, tag)
-            else:
-                await send_subscriber_text(
-                    target.to_subscriber_info(), fallback_msg, tag
-                )
+            await send_subscriber_message(
+                target.to_subscriber_info(), fallback_msg, tag, image
+            )
         except Exception as e:
             logger.opt(exception=e).warning(
                 "Send message to subscriber failed: {e}",

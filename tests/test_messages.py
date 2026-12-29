@@ -1,3 +1,4 @@
+import pytest
 import nonebot
 
 
@@ -69,7 +70,7 @@ async def test_webhook_send_uses_pinned_bot_and_caches_actual_receipt(
     from nonebot.adapters.onebot.v11 import Bot, Adapter, Message
 
     from src.providers.platform.targets import TargetType, QQGroupInfo
-    from src.plugins.github.webhooks._dependencies import send_subscriber_text
+    from src.plugins.github.webhooks._dependencies import send_subscriber_message
     from src.providers.platform import MessageInfo, TargetRoute, get_delivery_target
     from src.plugins.github.cache.message_tag import (
         IssueTag,
@@ -101,7 +102,7 @@ async def test_webhook_send_uses_pinned_bot_and_caches_actual_receipt(
             },
             result={"message_id": 90004},
         )
-        await send_subscriber_text(info, "issue opened", tag)
+        await send_subscriber_message(info, "issue opened", tag)
         message = MessageInfo.from_target(get_delivery_target(info), bot, "90004")
         try:
             assert await get_message_tag(message) == tag
@@ -109,18 +110,20 @@ async def test_webhook_send_uses_pinned_bot_and_caches_actual_receipt(
             await message_cache.delete(message_tag_key(message))
 
 
-async def test_telegram_webhook_image_keeps_forum_route_and_reply_tag(
-    monkeypatch, message_cache
+@pytest.mark.parametrize("supports_image", [True, False])
+async def test_telegram_webhook_keeps_forum_route_and_reply_tag(
+    monkeypatch, message_cache, supports_image
 ):
     from nonebot_plugin_alconna import Target
     from nonebot_plugin_uninfo import SceneType
     from nonebot.adapters.telegram import Bot, Adapter
     from nonebot.adapters.telegram.config import BotConfig
+    from nonebot_plugin_alconna.uniseg import Image, get_exporter
 
     from src.providers import platform
     from src.providers.platform import MessageInfo, TargetRoute
     from src.providers.platform.targets import TargetType, PlatformGroupInfo
-    from src.plugins.github.webhooks._dependencies import send_subscriber_image
+    from src.plugins.github.webhooks._dependencies import send_subscriber_message
     from src.plugins.github.cache.message_tag import (
         IssueTag,
         get_message_tag,
@@ -147,11 +150,14 @@ async def test_telegram_webhook_image_keeps_forum_route_and_reply_tag(
     )
     info.route = TargetRoute.from_target(target, self_id="1001", adapter="Telegram")
     monkeypatch.setattr(platform, "get_bots", lambda: {"1001": bot})
+    if not supports_image:
+        exporter = get_exporter(bot)
+        assert exporter is not None
+        monkeypatch.delitem(exporter._mapping, Image)
     calls = []
 
     async def wire(current, api, **data):
         calls.append((api, data))
-        assert api == "send_photo"
         return {
             "message_id": 90005,
             "date": 1700000000,
@@ -163,11 +169,16 @@ async def test_telegram_webhook_image_keeps_forum_route_and_reply_tag(
     tag = IssueTag(owner="octocat", repo="Hello-World", number=12, is_receive=False)
     message = MessageInfo.from_target(target, bot, "90005")
     try:
-        await send_subscriber_image(info, b"test-image-payload", tag)
+        await send_subscriber_message(info, "issue opened", tag, b"test-image-payload")
         assert len(calls) == 1
         assert str(calls[0][1]["chat_id"]) == "-100123"
         assert calls[0][1]["message_thread_id"] == 77
-        assert calls[0][1]["photo"] == ("image.png", b"test-image-payload")
+        if supports_image:
+            assert calls[0][0] == "send_photo"
+            assert calls[0][1]["photo"] == ("image.png", b"test-image-payload")
+        else:
+            assert calls[0][0] == "send_message"
+            assert calls[0][1]["text"] == "issue opened"
         assert await get_message_tag(message) == tag
     finally:
         await message_cache.delete(message_tag_key(message))

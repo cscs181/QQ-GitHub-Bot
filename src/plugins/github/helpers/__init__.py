@@ -9,6 +9,8 @@
 
 __author__ = "yanyongyu"
 
+from nonebot_plugin_alconna import At, Text, UniMessage
+
 from .image import image_message as image_message
 
 # isort: split
@@ -25,3 +27,17 @@ from .rule import MATCH_WHEN_PRIVATE_OR_GROUP as MATCH_WHEN_PRIVATE_OR_GROUP
 
 from .permission import PRIVATE_PERM as PRIVATE_PERM
 from .permission import GROUP_SUPERPERM as GROUP_SUPERPERM
+
+
+def command_text(message: UniMessage | None) -> str:
+    """Keep textual mentions such as Telegram @user without inventing GitHub names."""
+    if message is None:
+        return ""
+    parts: list[str] = []
+    for segment in message:
+        if isinstance(segment, Text):
+            parts.append(segment.text)
+        elif isinstance(segment, At):
+            if segment.origin is not None and segment.origin.is_text():
+                parts.append(str(segment.origin))
+    return "".join(parts).strip()

@@ -69,6 +69,23 @@ async def test_reply_comment_keeps_entire_multiline_body(body):
     assert state["from_tag"] is True
 
 
+async def test_telegram_comment_keeps_mention_text():
+    from nonebot_plugin_alconna import UniMessage
+    from nonebot.adapters.telegram.message import Entity
+
+    from src.plugins.github.plugins.github_reply import comment
+
+    message = (
+        Entity.text("/comment octocat/Hello-World#12 Thanks ")
+        + Entity.mention("@octocat")
+        + Entity.text(" for this")
+    )
+    result = comment.comment.command().parse(UniMessage.of(message, adapter="Telegram"))
+    state = {}
+    await comment.parse_arg(state=state, user=None, tag=None, result=result)
+    assert state["content"] == "Thanks @octocat for this"
+
+
 async def test_content_explicit_target_overrides_reply():
     from src.plugins.github.plugins.github_reply import content
     from src.plugins.github.cache.message_tag import PullRequestTag

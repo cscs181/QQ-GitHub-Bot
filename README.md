@@ -122,19 +122,19 @@ Docker 部署需在添加适配器依赖后自行构建镜像；仅修改配置�
 为准，二者支持范围并不完全相同：
 
 - 查询和操作 GitHub 需要能识别用户与当前会话；绑定仓库、群内订阅需要可确认的管理员权限或超级用户权限。
-- 图片和引用能力由平台决定，不支持图片时不会将图片占位符当作成功结果；没有引用能力的平台仍可使用显式仓库、Issue/PR 参数。
+- Webhook 图片无法转换为平台消息时，改发同一事件的文字通知。没有引用能力的平台仍可使用显式仓库、Issue/PR 参数。
 - Webhook 订阅需要平台允许主动发送；统一接口不能绕过平台的推送许可、频率和时限。
 - 各平台账号分别授权 GitHub，不按相同昵称或数字 ID 自动关联账号。
 
-当前暂用包含 [Uninfo PR #50](https://github.com/RF-Tar-Railt/nonebot-plugin-uninfo/pull/50) 的 fork，
-按机器人账号隔离会话，Discord 消息还会区分频道。默认缓存 300 秒，群成员权限变更最多延迟 5 分钟生效。
+当前锁定的 Uninfo fork 包含 [QQ 频道私信识别](https://github.com/RF-Tar-Railt/nonebot-plugin-uninfo/pull/49)
+和[会话缓存隔离](https://github.com/RF-Tar-Railt/nonebot-plugin-uninfo/pull/50)修复。
+会话按机器人账号隔离，Discord 消息还会区分频道。默认缓存 300 秒，群成员权限变更最多延迟 5 分钟生效。
 
 当前锁定的 `nonebot-plugin-alconna` fork 包含 Discord [主动私信](https://github.com/nonebot/plugin-alconna/pull/156)
 和[引用消息](https://github.com/nonebot/plugin-alconna/pull/163)修复。
 [消息转换缓存](https://github.com/nonebot/plugin-alconna/pull/164)仅在同一次事件处理期间共享，避免不同会话的同号消息互相影响。
 
-当前锁定的 Uninfo 获取频道信息失败时会把 QQ 频道私信识别为普通频道
-（[上游 PR](https://github.com/RF-Tar-Railt/nonebot-plugin-uninfo/pull/49)）。
+Telegram 在评论、PR 审批和搜索等命令中保留输入的 `@用户名`。QQ 的提及不会转换成 GitHub 用户名。
 
 ### 现有数据升级
 

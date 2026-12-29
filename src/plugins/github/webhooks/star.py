@@ -12,15 +12,15 @@ __author__ = "yanyongyu"
 import asyncio
 from datetime import timedelta
 
-from nonebot import logger, on_type
 from nonebot.params import Depends
+from nonebot import logger, on_type
 from nonebot.plugin import PluginMetadata
 from nonebot.adapters.github import StarCreated, StarDeleted
 
 from src.plugins.github import config
 from src.plugins.github.cache.message_tag import RepoTag
 
-from ._dependencies import SUBSCRIBERS, SEND_INTERVAL, Throttle, send_subscriber_text
+from ._dependencies import SUBSCRIBERS, SEND_INTERVAL, Throttle, send_subscriber_message
 
 __plugin_meta__ = PluginMetadata(
     "GitHub Star 事件通知",
@@ -56,7 +56,7 @@ async def handle_star_event(event: StarCreated | StarDeleted, subscribers: SUBSC
 
     for target in subscribers:
         try:
-            await send_subscriber_text(target.to_subscriber_info(), message, tag)
+            await send_subscriber_message(target.to_subscriber_info(), message, tag)
         except Exception as e:
             logger.opt(exception=e).warning(
                 "Send message to subscriber failed: {e}",
