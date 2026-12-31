@@ -126,9 +126,8 @@ Docker 部署需在添加适配器依赖后自行构建镜像；仅修改配置�
 - Webhook 订阅需要平台允许主动发送；统一接口不能绕过平台的推送许可、频率和时限。
 - 各平台账号分别授权 GitHub，不按相同昵称或数字 ID 自动关联账号。
 
-当前锁定的 Uninfo fork 包含 [QQ 频道私信识别](https://github.com/RF-Tar-Railt/nonebot-plugin-uninfo/pull/49)
-和[会话缓存隔离](https://github.com/RF-Tar-Railt/nonebot-plugin-uninfo/pull/50)修复。
-会话按机器人账号隔离，Discord 消息还会区分频道。默认缓存 300 秒，群成员权限变更最多延迟 5 分钟生效。
+Uninfo 按机器人账号隔离会话缓存，Discord 消息还会区分频道。
+默认缓存 300 秒，群成员权限变更最多延迟 5 分钟生效。
 
 当前锁定的 `nonebot-plugin-alconna` fork 包含 Discord [主动私信](https://github.com/nonebot/plugin-alconna/pull/156)
 和[引用消息](https://github.com/nonebot/plugin-alconna/pull/163)修复。

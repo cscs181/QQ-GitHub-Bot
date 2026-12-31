@@ -666,24 +666,6 @@ files = [
 ]
 
 [[package]]
-name = "exceptiongroup"
-version = "1.3.1"
-description = "Backport of PEP 654 (exception groups)"
-optional = false
-python-versions = ">=3.7"
-groups = ["main", "dev"]
-files = [
-    {file = "exceptiongroup-1.3.1-py3-none-any.whl", hash = "sha256:a7a39a3bd276781e98394987d3a5701d0c4edffb633bb7a5144577f82c773598"},
-    {file = "exceptiongroup-1.3.1.tar.gz", hash = "sha256:8b412432c6055b0b7d14c310000ae93352ed6754f70fa8f7c34141f91c4e3219"},
-]
-
-[package.dependencies]
-typing-extensions = {version = ">=4.6.0", markers = "python_version < \"3.13\""}
-
-[package.extras]
-test = ["pytest (>=6)"]
-
-[[package]]
 name = "fastapi"
 version = "0.114.0"
 description = "FastAPI framework, high performance, easy to learn, fast to code, ready for production"
@@ -1858,23 +1840,19 @@ onebot = ["nonebot-adapter-onebot (>=2.0.0b1,<3.0.0)"]
 
 [[package]]
 name = "nonebot-plugin-uninfo"
-version = "0.11.2"
+version = "0.12.0"
 description = "Universal Information Model for Nonebot2"
 optional = false
-python-versions = ">=3.10"
+python-versions = ">=3.11"
 groups = ["main"]
-files = []
-develop = false
+files = [
+    {file = "nonebot_plugin_uninfo-0.12.0-py3-none-any.whl", hash = "sha256:6e179277c6954841a4a2f3d6ca50ec1cff5d1e4fdabb46714e4c0901297ae15e"},
+    {file = "nonebot_plugin_uninfo-0.12.0.tar.gz", hash = "sha256:1d5b4b706adbeb5e404baafd08676af29c3ca4bb9dca14d45dbb370983b8b511"},
+]
 
 [package.dependencies]
 importlib-metadata = ">=7.2.1"
-nonebot2 = ">=2.5.0"
-
-[package.source]
-type = "git"
-url = "https://github.com/shoucandanghehe/nonebot-plugin-uninfo.git"
-reference = "fbeac60845ed372a0ff5fc5c71e801572b06810d"
-resolved_reference = "fbeac60845ed372a0ff5fc5c71e801572b06810d"
+nonebot2 = ">=2.6.0"
 
 [[package]]
 name = "nonebot-plugin-waiter"
@@ -1896,23 +1874,22 @@ unimsg = ["nonebot-plugin-alconna (>=0.52.2)"]
 
 [[package]]
 name = "nonebot2"
-version = "2.5.0"
+version = "2.6.0"
 description = "An asynchronous python bot framework."
 optional = false
-python-versions = "<4.0,>=3.10"
+python-versions = "<4.0,>=3.11"
 groups = ["main", "dev"]
 files = [
-    {file = "nonebot2-2.5.0-py3-none-any.whl", hash = "sha256:12380d396a3d5126eeeae0a1aa53af45e9d99b63896e3e2dd6340ee436869e36"},
-    {file = "nonebot2-2.5.0.tar.gz", hash = "sha256:5dca27d1d20d86bea823d2c3e0f5118f66af07788bc9d38f3e630bef36dfdf71"},
+    {file = "nonebot2-2.6.0-py3-none-any.whl", hash = "sha256:d663d7a65848e9cb27b8be5c3a95454375da736c497ff72d4cedbf8d59c6d70d"},
+    {file = "nonebot2-2.6.0.tar.gz", hash = "sha256:896ca18cb81fe358e4491a1b7ef05259bddc9608e969126adc1c0289019aecd3"},
 ]
 
 [package.dependencies]
 anyio = ">=4.4.0,<5.0.0"
-exceptiongroup = ">=1.2.2,<2.0.0"
-fastapi = {version = ">=0.93.0,<1.0.0", optional = true, markers = "extra == \"fastapi\""}
+fastapi = {version = ">=0.100.0,<1.0.0", optional = true, markers = "extra == \"fastapi\""}
 httpx = {version = ">=0.26.0,<1.0.0", extras = ["http2"], optional = true, markers = "extra == \"httpx\""}
 loguru = ">=0.6.0,<1.0.0"
-pydantic = ">=1.10.0,!=2.5.0,!=2.5.1,!=2.10.0,!=2.10.1,<3.0.0"
+pydantic = ">=2.2.0,!=2.5.0,!=2.5.1,!=2.10.0,!=2.10.1,<3.0.0"
 pygtrie = ">=2.4.1,<3.0.0"
 python-dotenv = ">=0.21.0,<2.0.0"
 typing-extensions = ">=4.6.0,<5.0.0"
@@ -1922,9 +1899,10 @@ yarl = ">=1.7.2,<2.0.0"
 
 [package.extras]
 aiohttp = ["aiohttp[speedups] (>=3.11.0,<4.0.0)"]
-all = ["aiohttp[speedups] (>=3.11.0,<4.0.0)", "fastapi (>=0.93.0,<1.0.0)", "httpx[http2] (>=0.26.0,<1.0.0)", "uvicorn[standard] (>=0.20.0,<1.0.0)", "websockets (>=15.0)"]
-fastapi = ["fastapi (>=0.93.0,<1.0.0)", "uvicorn[standard] (>=0.20.0,<1.0.0)"]
+all = ["aiohttp[speedups] (>=3.11.0,<4.0.0)", "fastapi (>=0.100.0,<1.0.0)", "httpx2[http2] (>=2.0.0,<3.0.0)", "httpx[http2] (>=0.26.0,<1.0.0)", "uvicorn[standard] (>=0.20.0,<1.0.0)", "websockets (>=15.0)"]
+fastapi = ["fastapi (>=0.100.0,<1.0.0)", "uvicorn[standard] (>=0.20.0,<1.0.0)"]
 httpx = ["httpx[http2] (>=0.26.0,<1.0.0)"]
+httpx2 = ["httpx2[http2] (>=2.0.0,<3.0.0)"]
 quart = ["quart (>=0.18.0,<1.0.0)", "uvicorn[standard] (>=0.20.0,<1.0.0)"]
 websockets = ["websockets (>=15.0)"]
 
@@ -3555,4 +3533,4 @@ type = ["pytest-mypy (>=1.0.1) ; platform_python_implementation != \"PyPy\""]
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.11"
-content-hash = "0c8a867dc2da5cf2aae22bcc472b2d207672e3dd1e13cabf8a29bbc97aa6cf3e"
+content-hash = "30fd94b573288fe71f3d90ccbd4554840638a5c9501f8add6c9c20c05eb922c8"
