@@ -16,17 +16,23 @@ asyncpg = "^0.29.0"
 playwright = "^1.17.2"
 mdit-py-emoji = "^0.1.0"
 nonebot-plugin-orm = "^0.7.0"
-nonebot-adapter-qq = "^1.4.2"
+# Keep Discord reply IDs and event-scoped caching until nonebot/plugin-alconna#163 and #164 are released.
+nonebot-plugin-alconna = { git = "https://github.com/shoucandanghehe/plugin-alconna.git", rev = "8f619866117067435726f4a7ae48d81406c7ad77" }
+# Preserve AllParam input until ArcletProject/Alconna#110 is released.
+arclet-alconna = { git = "https://github.com/shoucandanghehe/Alconna.git", rev = "aa930bd66b4d6fde7df029639a8cac3b6434029f" }
+nonebot-plugin-uninfo = "^0.12.0"
+nonebot-plugin-waiter = "^0.8.1"
+nonebot-adapter-qq = "^1.7.2"
 nonebot-plugin-sentry = "^2.0.0"
 nonebot-plugin-status = "^0.9.0"
 nonebot-adapter-github = "^0.4.0"
-nonebot-adapter-onebot = "^2.4.2"
+nonebot-adapter-onebot = "^2.4.6"
 # pydantic 2.9.0 handle the namedtuple type incorrectly
 # https://github.com/pydantic/pydantic/issues/10336
 pydantic = ">=2.6.3, <3.0.0, !=2.9.0"
 redis = { version = "^5.0.0", extras = ["hiredis"] }
 markdown-it-py = { version = "^3.0.0", extras = ["linkify", "plugins"] }
-nonebot2 = { version = "^2.2.0", extras = ["httpx", "websockets", "fastapi"] }
+nonebot2 = { version = "^2.6.0", extras = ["httpx", "websockets", "fastapi"] }
 
 [tool.poetry.group.dev.dependencies]
 ruff = "^0.6.0"
@@ -34,6 +40,10 @@ isort = "^5.9.3"
 black = "^24.0.0"
 nonemoji = "^0.1.2"
 pre-commit = "^3.1.0"
+nonebug = ">=0.4,<0.5"
+pytest-asyncio = ">=1,<2"
+nonebot-adapter-telegram = "^0.1.0"
+nonebot-adapter-discord = ">=1.1.9,<2"
 
 [tool.poetry.group.deploy.dependencies]
 gunicorn = "^23.0.0"
@@ -95,6 +105,14 @@ typeCheckingMode = "standard"
 reportShadowedImports = false
 disableBytesTypePromotions = true
 reportIncompatibleVariableOverride = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+addopts = "--basetemp=.cache/pytest"
 
 [build-system]
 requires = ["poetry-core>=1.0.0"]

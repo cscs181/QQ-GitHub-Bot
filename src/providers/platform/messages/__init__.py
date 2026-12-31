@@ -1,71 +1,62 @@
-"""
-@Author         : yanyongyu
-@Date           : 2023-10-07 17:19:34
-@LastEditors    : yanyongyu
-@LastEditTime   : 2024-03-05 14:51:27
-@Description    : None
-@GitHub         : https://github.com/yanyongyu
-"""
+"""Message IDs qualified by the actual delivery conversation and bot."""
 
-__author__ = "yanyongyu"
+from nonebot.adapters import Bot
+from nonebot_plugin_alconna import Target
+from pydantic import Field, BaseModel, JsonValue
 
-from typing import Generic, Literal, TypeVar, Annotated, TypeAlias
-
-from pydantic import Field, BaseModel
-
-from src.providers.platform.targets import TargetType
-
-ID = TypeVar("ID", int, str)
+from ..targets import TargetType, TargetRoute
 
 
-class BaseMessageInfo(BaseModel, Generic[ID]):
-    """Message entity."""
+class MessageInfo(BaseModel):
+    id: str
+    type: TargetType
+    adapter: str
+    scope: str
+    platforms: tuple[str, ...] = ()
+    bot_id: str
+    scene_id: str
+    parent_id: str = ""
+    private: bool
+    channel: bool
+    extra: dict[str, JsonValue] = Field(default_factory=dict)
 
-    id: ID
-
-
-class QQUserMessageInfo(BaseMessageInfo[int]):
-    """QQ message entity."""
-
-    type: Literal[TargetType.QQ_USER]
-
-
-class QQOfficialUserMessageInfo(BaseMessageInfo[str]):
-    """QQ official message entity."""
-
-    type: Literal[TargetType.QQ_OFFICIAL_USER]
-
-
-class QQGuildUserMessageInfo(BaseMessageInfo[str]):
-    """QQ guild message entity."""
-
-    type: Literal[TargetType.QQGUILD_USER]
-
-
-class QQGroupMessageInfo(BaseMessageInfo[int]):
-    """QQ group message entity."""
-
-    type: Literal[TargetType.QQ_GROUP]
-
-
-class QQOfficialGroupMessageInfo(BaseMessageInfo[str]):
-    """QQ official group message entity."""
-
-    type: Literal[TargetType.QQ_OFFICIAL_GROUP]
-
-
-class QQGuildChannelMessageInfo(BaseMessageInfo[str]):
-    """QQ guild channel message entity."""
-
-    type: Literal[TargetType.QQGUILD_CHANNEL]
-
-
-MessageInfo: TypeAlias = Annotated[
-    QQUserMessageInfo
-    | QQOfficialUserMessageInfo
-    | QQGuildUserMessageInfo
-    | QQGroupMessageInfo
-    | QQOfficialGroupMessageInfo
-    | QQGuildChannelMessageInfo,
-    Field(discriminator="type"),
-]
+    @classmethod
+    def from_target(cls, target: Target, bot: Bot, message_id: str) -> "MessageInfo":
+        if not message_id:
+            raise ValueError("平台没有提供消息 ID，无法建立引用映射")
+        route = TargetRoute.from_target(
+            target, self_id=bot.self_id, adapter=bot.adapter.get_name()
+        )
+        scope = route.scope or route.adapter
+        if scope == "QQClient":
+            kind = TargetType.QQ_USER if route.private else TargetType.QQ_GROUP
+        elif scope == "QQAPI":
+            if route.channel:
+                kind = (
+                    TargetType.QQGUILD_USER
+                    if route.private
+                    else TargetType.QQGUILD_CHANNEL
+                )
+            else:
+                kind = (
+                    TargetType.QQ_OFFICIAL_USER
+                    if route.private
+                    else TargetType.QQ_OFFICIAL_GROUP
+                )
+        else:
+            kind = (
+                TargetType.PLATFORM_USER if route.private else TargetType.PLATFORM_GROUP
+            )
+        return cls(
+            id=message_id,
+            type=kind,
+            adapter=route.adapter,
+            scope=scope,
+            platforms=route.platforms,
+            bot_id=route.self_id,
+            scene_id=route.id,
+            parent_id=route.parent_id,
+            private=route.private,
+            channel=route.channel,
+            extra=route.extra,
+        )

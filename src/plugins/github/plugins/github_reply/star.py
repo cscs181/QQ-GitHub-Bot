@@ -11,22 +11,18 @@ __author__ = "yanyongyu"
 
 import re
 
+from nonebot import logger
 from nonebot.typing import T_State
-from nonebot.adapters import Message
-from nonebot import logger, on_command
-from nonebot.params import CommandArg
+from nonebot_plugin_alconna import Arparma, UniMessage
 from nonebot.adapters.github import ActionFailed, ActionTimeout
 
-from src.plugins.github import config
+from src.providers.platform import MESSAGE_INFO
 from src.plugins.github.utils import get_github_bot
-from src.plugins.github.helpers import NO_GITHUB_EVENT
 from src.plugins.github.libs.github import FULLREPO_REGEX
-from src.plugins.github.cache.message_tag import RepoTag, create_message_tag
-from src.providers.platform import (
-    TARGET_INFO,
-    MESSAGE_INFO,
-    TargetType,
-    extract_sent_message,
+from src.plugins.github.cache.message_tag import (
+    RepoTag,
+    create_message_tag,
+    create_sent_message_tags,
 )
 from src.plugins.github.dependencies import (
     REPOSITORY,
@@ -35,12 +31,9 @@ from src.plugins.github.dependencies import (
     bypass_key,
 )
 
-star = on_command(
-    "star",
-    rule=NO_GITHUB_EVENT,
-    priority=config.github_command_priority,
-    block=True,
-)
+from . import REPLY_TEXT, on_reply_command
+
+star = on_reply_command("{action:star|unstar}")
 
 
 @star.handle()
@@ -48,14 +41,18 @@ async def parse_arg(
     state: T_State,
     user: AUTHORIZED_USER,  # command need auth
     tag: OPTIONAL_REPLY_TAG,
-    arg: Message = CommandArg(),
+    text: REPLY_TEXT,
+    result: Arparma,
 ):
-    # if arg is not empty, use arg as full_name
-    if full_name := arg.extract_plain_text().strip():
+    action = result.header["action"]
+    if full_name := text:
         if not (matched := re.match(rf"^{FULLREPO_REGEX}$", full_name)):
             await star.finish(
-                f"仓库名 {full_name} 错误！\n请重新发送正确的仓库名，"
-                "例如：「/star owner/repo」"
+                UniMessage.text(
+                    f"仓库名 {full_name} 错误！\n请重新发送正确的仓库名，"
+                    f"例如：「/{action} owner/repo」"
+                ),
+                fallback=False,
             )
         state["owner"] = matched["owner"]
         state["repo"] = matched["repo"]
@@ -64,7 +61,7 @@ async def parse_arg(
         state["repo"] = tag.repo
         state["from_tag"] = True
     else:
-        await star.finish("请发送正确的仓库名，例如：「/star owner/repo」")
+        await star.finish(f"请发送正确的仓库名，例如：「/{action} owner/repo」")
 
 
 @star.handle(parameterless=(bypass_key("from_tag"),))
@@ -74,26 +71,24 @@ async def check_repo(repo: REPOSITORY): ...
 @star.handle()
 async def handle_star(
     state: T_State,
-    target_info: TARGET_INFO,
     message_info: MESSAGE_INFO,
     user: AUTHORIZED_USER,
+    result: Arparma,
 ):
     bot = get_github_bot()
+    action = result.header["action"]
     owner = state["owner"]
     repo = state["repo"]
 
-    await create_message_tag(
-        message_info, RepoTag(owner=owner, repo=repo, is_receive=True)
-    )
+    tag = RepoTag(owner=owner, repo=repo, is_receive=True)
+    await create_message_tag(message_info, tag)
 
     async with bot.as_user(user.access_token):
-        # check starred
-        message: str | None = None
         try:
             await bot.rest.activity.async_check_repo_is_starred_by_authenticated_user(
                 owner=owner, repo=repo
             )
-            message = f"你已经为 {owner}/{repo} 点过 star 了"
+            starred = True
         except ActionTimeout:
             await star.finish("GitHub API 超时，请稍后再试")
         except ActionFailed as e:
@@ -103,47 +98,53 @@ async def handle_star(
                 await star.finish("权限不足，请尝试使用 /auth 刷新授权")
             elif e.response.status_code != 404:
                 logger.opt(exception=e).error(
-                    f"Failed while checking repo in star: {e}"
+                    f"Failed while checking repo in {action}: {e}"
                 )
                 await star.finish("未知错误发生，请尝试重试或联系管理员")
+            starred = False
         except Exception as e:
-            logger.opt(exception=e).error(f"Failed while checking repo in star: {e}")
+            logger.opt(exception=e).error(
+                f"Failed while checking repo in {action}: {e}"
+            )
             await star.finish("未知错误发生，请尝试重试或联系管理员")
 
-        if message is None:
+        if starred and action == "star":
+            message = f"你已经为 {owner}/{repo} 点过 star 了"
+        elif not starred and action == "unstar":
+            message = f"你还没有为 {owner}/{repo} 点过 star"
+        else:
             try:
-                await bot.rest.activity.async_star_repo_for_authenticated_user(
-                    owner=owner, repo=repo
-                )
-                message = f"成功为 {owner}/{repo} star"
+                if action == "unstar":
+                    await bot.rest.activity.async_unstar_repo_for_authenticated_user(
+                        owner=owner, repo=repo
+                    )
+                    message = f"成功为 {owner}/{repo} 取消 star"
+                else:
+                    await bot.rest.activity.async_star_repo_for_authenticated_user(
+                        owner=owner, repo=repo
+                    )
+                    message = f"成功为 {owner}/{repo} star"
             except ActionTimeout:
                 await star.finish("GitHub API 超时，请稍后再试")
             except ActionFailed as e:
                 if e.response.status_code == 403:
-                    await star.finish(f"权限不足，{owner}/{repo} 未安装 APP")
+                    await star.finish(
+                        UniMessage.text(f"权限不足，{owner}/{repo} 未安装 APP"),
+                        fallback=False,
+                    )
                 elif e.response.status_code == 404:
-                    await star.finish(f"仓库 {owner}/{repo} 不存在")
+                    await star.finish(
+                        UniMessage.text(f"仓库 {owner}/{repo} 不存在"), fallback=False
+                    )
                 logger.opt(exception=e).error(
-                    f"Failed while checking repo in star: {e}"
+                    f"Failed while checking repo in {action}: {e}"
                 )
                 await star.finish("未知错误发生，请尝试重试或联系管理员")
             except Exception as e:
                 logger.opt(exception=e).error(
-                    f"Failed while checking repo in star: {e}"
+                    f"Failed while checking repo in {action}: {e}"
                 )
                 await star.finish("未知错误发生，请尝试重试或联系管理员")
 
-    match target_info.type:
-        case TargetType.QQ_USER | TargetType.QQ_GROUP:
-            result = await star.send(message)
-        case (
-            TargetType.QQ_OFFICIAL_USER
-            | TargetType.QQGUILD_USER
-            | TargetType.QQ_OFFICIAL_GROUP
-            | TargetType.QQGUILD_CHANNEL
-        ):
-            result = await star.send(message)
-
-    tag = RepoTag(owner=owner, repo=repo, is_receive=False)
-    if sent_message_info := extract_sent_message(target_info, result):
-        await create_message_tag(sent_message_info, tag)
+    receipt = await UniMessage.text(message).send(fallback=False)
+    await create_sent_message_tags(receipt, tag)

@@ -13,8 +13,6 @@ from nonebot.rule import Rule
 from nonebot.adapters import Event
 from nonebot.adapters.github import Event as GitHubEvent
 
-from src.plugins.github.dependencies import OPTIONAL_REPLY_TAG
-from src.plugins.github.cache.message_tag import IssueTag, PullRequestTag
 from src.providers.platform import OPTIONAL_GROUP_INFO, OPTIONAL_IS_PRIVATE
 
 
@@ -47,24 +45,3 @@ async def match_when_private_or_group(
 
 
 MATCH_WHEN_PRIVATE_OR_GROUP = Rule(match_when_private_or_group)
-
-
-async def reply_any(reply_tag: OPTIONAL_REPLY_TAG) -> bool:
-    return reply_tag is not None
-
-
-REPLY_ANY = Rule(reply_any)
-
-
-async def reply_issue_or_pr(reply_tag: OPTIONAL_REPLY_TAG) -> bool:
-    return isinstance(reply_tag, IssueTag | PullRequestTag)
-
-
-REPLY_ISSUE_OR_PR = Rule(reply_issue_or_pr)
-
-
-async def reply_pr(reply_tag: OPTIONAL_REPLY_TAG) -> bool:
-    return isinstance(reply_tag, PullRequestTag)
-
-
-REPLY_PR = Rule(reply_pr)

@@ -9,32 +9,23 @@
 
 __author__ = "yanyongyu"
 
-from nonebot import on_command
 
-from src.plugins.github import config
-from src.plugins.github.helpers import NO_GITHUB_EVENT
+from nonebot_plugin_alconna import UniMessage
+
+from src.providers.platform import MESSAGE_INFO
 from src.plugins.github.dependencies import REPLY_TAG, OPTIONAL_REPLY_TAG
-from src.providers.platform import (
-    TARGET_INFO,
-    MESSAGE_INFO,
-    TargetType,
-    extract_sent_message,
-)
 from src.plugins.github.cache.message_tag import (
     IssueTag,
     CommitTag,
     ReleaseTag,
     PullRequestTag,
     create_message_tag,
+    create_sent_message_tags,
 )
 
-link = on_command(
-    "link",
-    aliases={"链接"},
-    rule=NO_GITHUB_EVENT,
-    priority=config.github_command_priority,
-    block=True,
-)
+from . import on_reply_command
+
+link = on_reply_command("{:(link|链接)}")
 
 
 @link.handle()
@@ -45,13 +36,12 @@ async def handle_no_reply(tag: OPTIONAL_REPLY_TAG):
 
 @link.handle()
 async def handle_link(
-    target_info: TARGET_INFO,
     message_info: MESSAGE_INFO,
     tag: REPLY_TAG,
 ):
     await create_message_tag(
         message_info,
-        tag.copy(update={"is_receive": True}),
+        tag.model_copy(update={"is_receive": True}),
     )
 
     url = f"https://github.com/{tag.owner}/{tag.repo}"
@@ -65,17 +55,5 @@ async def handle_link(
         case ReleaseTag():
             url += f"/releases/tag/{tag.tag}"
 
-    match target_info.type:
-        case TargetType.QQ_USER | TargetType.QQ_GROUP:
-            result = await link.send(url)
-        case (
-            TargetType.QQ_OFFICIAL_USER
-            | TargetType.QQGUILD_USER
-            | TargetType.QQ_OFFICIAL_GROUP
-            | TargetType.QQGUILD_CHANNEL
-        ):
-            result = await link.send(url)
-
-    tag = tag.copy(update={"is_receive": False})
-    if sent_message_info := extract_sent_message(target_info, result):
-        await create_message_tag(sent_message_info, tag)
+    result = await UniMessage.text(url).send(fallback=False)
+    await create_sent_message_tags(result, tag)

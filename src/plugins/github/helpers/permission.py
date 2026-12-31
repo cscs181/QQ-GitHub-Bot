@@ -1,32 +1,14 @@
-"""
-@Author         : yanyongyu
-@Date           : 2022-09-12 08:56:39
-@LastEditors    : yanyongyu
-@LastEditTime   : 2023-11-13 17:31:20
-@Description    : Permission helpers
-@GitHub         : https://github.com/yanyongyu
-"""
+"""Platform permissions use the role identifiers provided by Uninfo."""
 
-__author__ = "yanyongyu"
+from nonebot import require
+from nonebot.permission import SUPERUSER
 
-from nonebot.permission import SUPERUSER, Permission
+require("nonebot_plugin_uninfo")
 
-from src.providers.platform import OPTIONAL_ROLE, OPTIONAL_IS_PRIVATE, RoleLevel
+from nonebot_plugin_uninfo import ADMIN, PRIVATE, ROLE_IN
 
+PRIVATE_PERM = PRIVATE
+"""Private sessions only; unknown sessions are denied."""
 
-async def private_perm(is_private: OPTIONAL_IS_PRIVATE) -> bool:
-    """Check if the event is a private message"""
-    return is_private is True
-
-
-PRIVATE_PERM = Permission(private_perm)
-"""All platform private permission"""
-
-
-async def group_superperm(role: OPTIONAL_ROLE) -> bool:
-    """Check if the event is a group message and the user is superuser"""
-    return role is not None and role >= RoleLevel.ADMIN
-
-
-GROUP_SUPERPERM = SUPERUSER | Permission(group_superperm)
-"""All platform group admin or superuser permission"""
+GROUP_SUPERPERM = SUPERUSER | ADMIN() | ROLE_IN("CHANNEL_ADMINISTRATOR")
+"""Superusers, group/guild owners/admins and channel administrators."""

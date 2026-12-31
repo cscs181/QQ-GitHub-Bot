@@ -11,9 +11,11 @@ __author__ = "yanyongyu"
 
 import re
 
-from nonebot.matcher import Matcher
-from nonebot.adapters import Message
-from nonebot.params import Depends, EventMessage
+from nonebot_plugin_waiter import waiter
+from nonebot.adapters import Event, Message
+from nonebot_plugin_alconna import UniMessage
+from nonebot.matcher import Matcher, current_event
+from nonebot_plugin_uninfo import Scene, Uninfo, Session
 
 CHINESE_CANCELLATION_WORDS = {"算", "别", "不", "停", "取消"}
 CHINESE_CANCELLATION_REGEX_1 = re.compile(r"^那?[算别不停]\w{0,3}了?吧?$")
@@ -30,17 +32,39 @@ def is_cancellation(message: Message | str) -> bool:
     )
 
 
-def allow_cancellation(cancel_prompt: str | None = None) -> bool:
-    """Simple dependency to check if the message is a cancellation message
-    and finish the session if so.
+async def wait_for_text(session: Session, matcher: Matcher) -> str:
+    """Wait for this bot, scene and user; handle cancellation and timeout."""
 
-    Args:
-        cancel_prompt: Prompt to send when finishing the session.
-    """
+    @waiter(["message"], matcher=matcher, keep_session=True)
+    async def receive(event: Event, current: Uninfo) -> Event | None:
+        if (
+            current.basic != session.basic
+            or current.platform != session.platform
+            or current.user.id != session.user.id
+        ):
+            return None
+        current_scene: Scene | None = current.scene
+        original_scene: Scene | None = session.scene
+        while current_scene is not None and original_scene is not None:
+            if (current_scene.type, current_scene.id) != (
+                original_scene.type,
+                original_scene.id,
+            ):
+                return None
+            current_scene = current_scene.parent
+            original_scene = original_scene.parent
+        if current_scene is not None or original_scene is not None:
+            return None
+        return event
 
-    async def dependency(matcher: Matcher, message: Message = EventMessage()) -> bool:
-        if (cancelled := is_cancellation(message)) and cancel_prompt:
-            await matcher.finish(cancel_prompt)
-        return not cancelled
-
-    return Depends(dependency)
+    event = await receive.wait()
+    if event is None:
+        await UniMessage.text("等待超时，已取消").send(fallback=False)
+        await matcher.finish()
+    # Resume sending in this task with the latest accepted input event.
+    current_event.set(event)
+    text = event.get_plaintext().strip()
+    if is_cancellation(text):
+        await UniMessage.text("已取消").send(fallback=False)
+        await matcher.finish()
+    return text

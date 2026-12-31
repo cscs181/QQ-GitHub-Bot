@@ -1,48 +1,41 @@
-"""
-@Author         : yanyongyu
-@Date           : 2022-10-22 14:35:43
-@LastEditors    : yanyongyu
-@LastEditTime   : 2023-12-11 13:10:53
-@Description    : None
-@GitHub         : https://github.com/yanyongyu
-"""
-
-__author__ = "yanyongyu"
+"""GitHub 仓库事件订阅。"""
 
 import re
 
+from nonebot import logger
+from nonebot.params import Depends
 from nonebot.typing import T_State
 from nonebot.matcher import Matcher
-from nonebot.adapters import Message
-from nonebot import logger, on_command
+from nonebot_plugin_uninfo import Uninfo
 from nonebot.plugin import PluginMetadata
 from nonebot.adapters.qq import Bot as QQBot
+from arclet.alconna import AllParam, namespace
 from nonebot.exception import MatcherException
 from nonebot.adapters.qq import UnauthorizedException
-from nonebot.params import Depends, CommandArg, ArgPlainText
 from nonebot.adapters.github import ActionFailed, ActionTimeout
 from nonebot.adapters.qq.models import APIPermissionDemandIdentify
 from nonebot.adapters.qq import GuildMessageEvent as QQGuildMessageEvent
+from nonebot_plugin_alconna import Args, Match, Alconna, UniMessage, on_alconna
 
 from src.plugins.github import config
 from src.providers.platform import TARGET_INFO
 from src.plugins.github.utils import get_github_bot
-from src.plugins.github.libs.github import FULLREPO_REGEX
 from src.plugins.github.models import SubData, Subscription
+from src.plugins.github.dependencies.repo import read_repo_name
+from src.plugins.github.dependencies.cancellation import wait_for_text, is_cancellation
+from src.plugins.github.dependencies import (
+    SUBSCRIPTIONS,
+    AUTHORIZED_USER,
+    GITHUB_REPO_INSTALLATION,
+)
 from src.plugins.github.helpers import (
     PRIVATE_PERM,
     GROUP_SUPERPERM,
     NO_GITHUB_EVENT,
     MATCH_WHEN_PRIVATE_OR_GROUP,
 )
-from src.plugins.github.dependencies import (
-    SUBSCRIPTIONS,
-    AUTHORIZED_USER,
-    GITHUB_REPO_INSTALLATION,
-    allow_cancellation,
-)
 
-from .dependencies import bypass_create, stop_unavailable_target
+from .dependencies import stop_unavailable_target
 
 __plugin_meta__ = PluginMetadata(
     "GitHub 事件订阅",
@@ -51,6 +44,9 @@ __plugin_meta__ = PluginMetadata(
     "/subscribe owner/repo [event/action ...]: 订阅指定仓库的某类事件\n"
     "/unsubscribe owner/repo [event/action ...]: 取消订阅指定仓库的某类事件",
 )
+
+with namespace("github_subscribe") as SUBSCRIBE_NAMESPACE:
+    SUBSCRIBE_NAMESPACE.disable_builtin_options = {"help", "shortcut", "completion"}
 
 SUBSCRIBE_DEFAULT_MESSAGE = "默认"
 DEFAULT_SUBSCRIPTION = {
@@ -77,9 +73,32 @@ def subscriptions_to_message(subscriptions: list[Subscription]) -> str:
     )
 
 
-subscribe = on_command(
-    "subscribe",
+def parse_event_types(events: str) -> dict[str, set[str] | None]:
+    processed: dict[str, set[str] | None] = {}
+    if not events.strip():
+        raise ValueError("空列表")
+    for event in events.split():
+        if not (
+            matched := re.fullmatch(
+                r"(?P<event>[a-zA-Z_]+)(?:/(?P<action>[a-zA-Z_]+))?", event
+            )
+        ):
+            raise ValueError(event)
+        if matched["action"] is None:
+            processed[matched["event"]] = None
+        elif (actions := processed.setdefault(matched["event"], set())) is not None:
+            actions.add(matched["action"])
+    return processed
+
+
+subscribe = on_alconna(
+    Alconna(
+        "subscribe",
+        Args["full_name?", str]["events?", AllParam],
+        namespace=SUBSCRIBE_NAMESPACE,
+    ),
     aliases={"订阅"},
+    use_cmd_start=True,
     rule=MATCH_WHEN_PRIVATE_OR_GROUP & NO_GITHUB_EVENT,
     permission=PRIVATE_PERM | GROUP_SUPERPERM,
     priority=config.github_command_priority,
@@ -89,16 +108,11 @@ subscribe = on_command(
 
 @subscribe.handle(parameterless=(Depends(stop_unavailable_target),))
 async def process_subscribe_arg(
-    matcher: Matcher,
-    user: AUTHORIZED_USER,  # subscribe need user has permission to the repo
-    arg: Message = CommandArg(),
+    state: T_State,
+    user: AUTHORIZED_USER,
+    full_name: Match[str],
 ):
-    if args := arg.extract_plain_text().strip().split(" "):
-        repo, *events = args
-        if repo:
-            matcher.set_arg("full_name", arg.__class__(repo))
-        if e := " ".join(events):
-            matcher.set_arg("events", arg.__class__(e))
+    state["subscription_full_name"] = full_name.result if full_name.available else ""
 
 
 @subscribe.handle()
@@ -125,33 +139,30 @@ async def warn_qq_guild_rate_limit(bot: QQBot, event: QQGuildMessageEvent):
             f"Failed while getting guild message setting in group subscribe: {e}"
         )
         return
-
     if settings.disable_push_msg:
         await subscribe.finish("频道消息推送已关闭，请允许本机器人推送消息后重试")
     elif event.channel_id not in settings.channel_ids:
         await subscribe.finish("当前子频道未允许推送消息，请添加本频道至允许列表后重试")
     elif settings.channel_push_max_num <= 5:
-        await subscribe.send("当前频道最大消息推送数量较低，请考虑提升限额")
-
-
-@subscribe.handle(parameterless=(Depends(bypass_create),))
-async def list_user_subscription(subsciptions: SUBSCRIPTIONS):
-    if subsciptions:
-        await subscribe.finish(
-            "当前已订阅：\n" + subscriptions_to_message(subsciptions)
+        await UniMessage.text("当前频道最大消息推送数量较低，请考虑提升限额").send(
+            fallback=False
         )
 
 
-@subscribe.got("full_name", prompt="请发送要订阅的仓库全名，例如：「owner/repo」")
-async def parse_subscribe_repo(state: T_State, full_name: str = ArgPlainText()):
-    if not (matched := re.match(f"^{FULLREPO_REGEX}$", full_name)):
+@subscribe.handle()
+async def parse_subscribe_repo(
+    matcher: Matcher,
+    state: T_State,
+    session: Uninfo,
+    subscriptions: SUBSCRIPTIONS,
+):
+    name = state["subscription_full_name"]
+    if not name and subscriptions:
         await subscribe.finish(
-            f"仓库名 {full_name} 错误！\n请重新发送正确的仓库名，"
-            "例如：「owner/repo」\n或发送「取消」以取消"
+            UniMessage.text("当前已订阅：\n" + subscriptions_to_message(subscriptions)),
+            fallback=False,
         )
-
-    state["owner"] = matched["owner"]
-    state["repo"] = matched["repo"]
+    state["owner"], state["repo"] = await read_repo_name(name, "订阅", session, matcher)
 
 
 @subscribe.handle()
@@ -161,11 +172,7 @@ async def handle_subscribe_repo(
     repo_installation: GITHUB_REPO_INSTALLATION,
 ):
     bot = get_github_bot()
-
-    owner = state["owner"]
-    repo = state["repo"]
-    full_name = f"{owner}/{repo}"
-
+    full_name = f"{state['owner']}/{state['repo']}"
     try:
         async with bot.as_user(user.access_token):
             async for accessible_repo in bot.github.paginate(
@@ -176,14 +183,19 @@ async def handle_subscribe_repo(
                 if accessible_repo.full_name == full_name:
                     break
             else:
-                await subscribe.finish(f"你没有权限访问仓库 {full_name} ！")
+                await subscribe.finish(
+                    UniMessage.text(f"你没有权限访问仓库 {full_name} ！"),
+                    fallback=False,
+                )
     except MatcherException:
         raise
     except ActionTimeout:
         await subscribe.finish("GitHub API 超时，请稍后再试")
     except ActionFailed as e:
         if e.response.status_code in {403, 404}:
-            await subscribe.finish(f"你没有权限访问仓库 {full_name} ！")
+            await subscribe.finish(
+                UniMessage.text(f"你没有权限访问仓库 {full_name} ！"), fallback=False
+            )
         logger.opt(exception=e).error(
             f"Failed while checking user permission in group subscribe: {e}"
         )
@@ -195,75 +207,14 @@ async def handle_subscribe_repo(
         await subscribe.finish("未知错误发生，请尝试重试或联系管理员")
 
 
-@subscribe.got(
-    "events",
-    prompt=(
-        "请发送想要订阅的事件类型列表，事件类型格式为「event[/action]」，类型之间以空格分割，"
-        "例如：「issues/opened release/published」\n"
-        f"或者发送「{SUBSCRIBE_DEFAULT_MESSAGE}」以订阅默认事件列表"
+unsubscribe = on_alconna(
+    Alconna(
+        "unsubscribe",
+        Args["full_name?", str]["events?", AllParam],
+        namespace=SUBSCRIBE_NAMESPACE,
     ),
-    parameterless=(allow_cancellation("已取消"),),
-)
-async def process_subscribe_event(state: T_State, events: str = ArgPlainText()):
-    events = events.strip()
-    if events == SUBSCRIBE_DEFAULT_MESSAGE:
-        state["processed_events"] = DEFAULT_SUBSCRIPTION
-        return
-
-    processed_events: dict[str, set[str] | None] = {}
-    for event in events.split(" "):
-        if not event:
-            continue
-        if not (
-            matched := re.match(
-                r"^(?P<event>[a-zA-Z_]+)(?:/(?P<action>[a-zA-Z_]+))?$", event
-            )
-        ):
-            await subscribe.reject(
-                f"事件类型 {event} 错误！\n请重新发送正确的事件类型列表，"
-                "例如：「issues/opened」\n或发送「取消」以取消"
-            )
-
-        # deduplicate
-        if (a := matched["action"]) and (
-            e := processed_events.setdefault(matched["event"], set())
-        ) is not None:
-            e.add(matched["action"])
-        elif a is None:
-            processed_events[matched["event"]] = None
-
-    state["processed_events"] = processed_events
-
-
-@subscribe.handle()
-async def create_subscriptions(target_info: TARGET_INFO, state: T_State):
-    processed_events: dict[str, set[str] | None] = state["processed_events"]
-    try:
-        await Subscription.subscribe_by_info(
-            target_info,
-            *(
-                SubData(
-                    owner=state["owner"],
-                    repo=state["repo"],
-                    event=e,
-                    action=list(a) if a is not None else None,
-                )
-                for e, a in processed_events.items()
-            ),
-        )
-    except Exception as e:
-        logger.opt(exception=e).error(f"Failed to create or update subscription: {e}")
-        await subscribe.finish("订阅失败，请尝试重试或联系管理员")
-
-    await subscribe.finish(
-        "订阅成功，当前订阅：\n"
-        + subscriptions_to_message(await Subscription.from_info(target_info))
-    )
-
-
-unsubscribe = on_command(
-    "unsubscribe",
     aliases={"取消订阅"},
+    use_cmd_start=True,
     rule=MATCH_WHEN_PRIVATE_OR_GROUP & NO_GITHUB_EVENT,
     permission=PRIVATE_PERM | GROUP_SUPERPERM,
     priority=config.github_command_priority,
@@ -272,93 +223,102 @@ unsubscribe = on_command(
 
 
 @unsubscribe.handle(parameterless=(Depends(stop_unavailable_target),))
-async def process_unsubscribe_arg(matcher: Matcher, arg: Message = CommandArg()):
-    if args := arg.extract_plain_text().strip().split(" "):
-        repo, *events = args
-        if repo:
-            matcher.set_arg("full_name", arg.__class__(repo))
-        if e := " ".join(events):
-            matcher.set_arg("events", arg.__class__(e))
+async def process_unsubscribe_repo(
+    matcher: Matcher,
+    state: T_State,
+    session: Uninfo,
+    full_name: Match[str],
+):
+    name = full_name.result if full_name.available else ""
+    state["owner"], state["repo"] = await read_repo_name(
+        name, "取消订阅", session, matcher
+    )
 
 
-@unsubscribe.got("full_name", prompt="请发送要取消订阅的仓库全名，例如：「owner/repo」")
-async def process_unsubscribe_repo(state: T_State, full_name: str = ArgPlainText()):
-    if not (matched := re.match(f"^{FULLREPO_REGEX}$", full_name)):
-        await unsubscribe.finish(
-            f"仓库名 {full_name} 错误！\n请重新发送正确的仓库名，"
-            "例如：「owner/repo」\n或发送「取消」以取消"
+@subscribe.handle()
+@unsubscribe.handle()
+async def process_events(
+    matcher: Matcher, state: T_State, session: Uninfo, events: Match[UniMessage]
+):
+    subscribing = isinstance(matcher, subscribe)
+    text = events.result.extract_plain_text().strip() if events.available else ""
+    if not text:
+        action = "订阅" if subscribing else "取消订阅"
+        hint = (
+            "或者发送「默认」以订阅默认事件列表"
+            if subscribing
+            else "或者发送「全部」以取消订阅该仓库全部事件列表"
         )
+        await matcher.send(
+            f"请发送想要{action}的事件类型列表，事件类型格式为「event[/action]」，类型之间以空格分割，"
+            f"例如：「issues/opened release/published」\n{hint}"
+        )
+        text = await wait_for_text(session, matcher)
+    elif is_cancellation(text):
+        await matcher.finish("已取消")
 
-    state["owner"] = matched["owner"]
-    state["repo"] = matched["repo"]
-
-
-@unsubscribe.got(
-    "events",
-    prompt=(
-        "请发送想要取消订阅的事件类型列表，事件类型格式为「event[/action]」，"
-        "类型之间以空格分割，例如：「issues/opened release/published」\n"
-        f"或者发送「{UNSUBSCRIBE_ALL_MESSAGE}」以取消订阅该仓库全部事件列表"
-    ),
-    parameterless=(allow_cancellation("已取消"),),
-)
-async def process_unsubscribe_event(state: T_State, events: str = ArgPlainText()):
-    events = events.strip()
-    if events == UNSUBSCRIBE_ALL_MESSAGE:
-        state["processed_events"] = events
-        return
-
-    processed_events: dict[str, set[str] | None] = {}
-    for event in events.split(" "):
-        if not event:
-            continue
-        if not (
-            matched := re.match(
-                r"^(?P<event>[a-zA-Z_]+)(?:/(?P<action>[a-zA-Z_]+))?$", event
-            )
-        ):
-            await unsubscribe.reject(
-                f"事件类型 {event} 错误！\n请重新发送正确的事件类型列表，"
+    while True:
+        if subscribing and text == SUBSCRIBE_DEFAULT_MESSAGE:
+            actions = DEFAULT_SUBSCRIPTION
+            break
+        if not subscribing and text == UNSUBSCRIBE_ALL_MESSAGE:
+            state["processed_events"] = None
+            return
+        try:
+            actions = parse_event_types(text)
+            break
+        except ValueError as e:
+            await UniMessage.text(
+                f"事件类型 {e} 错误！\n请重新发送正确的事件类型列表，"
                 "例如：「issues/opened」\n或发送「取消」以取消"
-            )
+            ).send(fallback=False)
+            text = await wait_for_text(session, matcher)
 
-        # deduplicate
-        if (a := matched["action"]) and (
-            e := processed_events.setdefault(matched["event"], set())
-        ) is not None:
-            e.add(matched["action"])
-        elif a is None:
-            processed_events[matched["event"]] = None
+    state["processed_events"] = [
+        SubData(
+            owner=state["owner"],
+            repo=state["repo"],
+            event=event,
+            action=list(values) if values is not None else None,
+        )
+        for event, values in actions.items()
+    ]
 
-    state["processed_events"] = processed_events
+
+@subscribe.handle()
+async def create_subscriptions(target_info: TARGET_INFO, state: T_State):
+    try:
+        await Subscription.subscribe_by_info(target_info, *state["processed_events"])
+    except Exception as e:
+        logger.opt(exception=e).error(f"Failed to create or update subscription: {e}")
+        await subscribe.finish("订阅失败，请尝试重试或联系管理员")
+    await subscribe.finish(
+        UniMessage.text(
+            "订阅成功，当前订阅：\n"
+            + subscriptions_to_message(await Subscription.from_info(target_info))
+        ),
+        fallback=False,
+    )
 
 
 @unsubscribe.handle()
 async def delete_subscriptions(target_info: TARGET_INFO, state: T_State):
     try:
-        if state["processed_events"] == UNSUBSCRIBE_ALL_MESSAGE:
+        if state["processed_events"] is None:
             await Subscription.unsubscribe_all_by_info(
                 target_info, state["owner"], state["repo"]
             )
         else:
-            processed_events: dict[str, set[str] | None] = state["processed_events"]
             await Subscription.unsubscribe_by_info(
-                target_info,
-                *(
-                    SubData(
-                        owner=state["owner"],
-                        repo=state["repo"],
-                        event=e,
-                        action=list(a) if a is not None else None,
-                    )
-                    for e, a in processed_events.items()
-                ),
+                target_info, *state["processed_events"]
             )
     except Exception as e:
         logger.opt(exception=e).error(f"Failed to delete subscription: {e}")
         await unsubscribe.finish("取消订阅失败，请尝试重试或联系管理员")
-
-    await subscribe.finish(
-        "取消订阅成功，当前订阅：\n"
-        + subscriptions_to_message(await Subscription.from_info(target_info))
+    await unsubscribe.finish(
+        UniMessage.text(
+            "取消订阅成功，当前订阅：\n"
+            + subscriptions_to_message(await Subscription.from_info(target_info))
+        ),
+        fallback=False,
     )

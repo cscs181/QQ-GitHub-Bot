@@ -11,42 +11,34 @@ __author__ = "yanyongyu"
 
 import re
 
-from nonebot import on_command
 from nonebot.typing import T_State
-from nonebot.adapters import Message
-from nonebot.params import CommandArg
+from nonebot_plugin_alconna import UniMessage
 
-from src.plugins.github import config
-from src.plugins.github.helpers import NO_GITHUB_EVENT
+from src.providers.platform import MESSAGE_INFO
 from src.plugins.github.libs.github import FULLREPO_REGEX
-from src.plugins.github.cache.message_tag import RepoTag, create_message_tag
 from src.plugins.github.dependencies import REPOSITORY, OPTIONAL_REPLY_TAG, bypass_key
-from src.providers.platform import (
-    TARGET_INFO,
-    MESSAGE_INFO,
-    TargetType,
-    extract_sent_message,
+from src.plugins.github.cache.message_tag import (
+    RepoTag,
+    create_message_tag,
+    create_sent_message_tags,
 )
 
-repo = on_command(
-    "repo",
-    aliases={"仓库"},
-    rule=NO_GITHUB_EVENT,
-    priority=config.github_command_priority,
-    block=True,
-)
+from . import REPLY_TEXT, on_reply_command
+
+repo = on_reply_command("{:(repo|仓库)}")
 
 
 @repo.handle()
-async def parse_arg(
-    state: T_State, tag: OPTIONAL_REPLY_TAG, arg: Message = CommandArg()
-):
+async def parse_arg(state: T_State, tag: OPTIONAL_REPLY_TAG, text: REPLY_TEXT):
     # if arg is not empty, use arg as full_name
-    if full_name := arg.extract_plain_text().strip():
+    if full_name := text:
         if not (matched := re.match(rf"^{FULLREPO_REGEX}$", full_name)):
             await repo.finish(
-                f"仓库名 {full_name} 错误！\n请重新发送正确的仓库名，"
-                "例如：「/repo owner/repo」"
+                UniMessage.text(
+                    f"仓库名 {full_name} 错误！\n请重新发送正确的仓库名，"
+                    "例如：「/repo owner/repo」"
+                ),
+                fallback=False,
             )
         state["owner"] = matched["owner"]
         state["repo"] = matched["repo"]
@@ -65,28 +57,14 @@ async def check_repo(repo: REPOSITORY): ...
 @repo.handle()
 async def handle_content(
     state: T_State,
-    target_info: TARGET_INFO,
     message_info: MESSAGE_INFO,
 ):
     owner: str = state["owner"]
     repo_name: str = state["repo"]
 
-    await create_message_tag(
-        message_info, RepoTag(owner=owner, repo=repo_name, is_receive=True)
-    )
+    tag = RepoTag(owner=owner, repo=repo_name, is_receive=True)
+    await create_message_tag(message_info, tag)
 
     message = f"https://github.com/{owner}/{repo_name}"
-    match target_info.type:
-        case TargetType.QQ_USER | TargetType.QQ_GROUP:
-            result = await repo.send(message)
-        case (
-            TargetType.QQ_OFFICIAL_USER
-            | TargetType.QQGUILD_USER
-            | TargetType.QQ_OFFICIAL_GROUP
-            | TargetType.QQGUILD_CHANNEL
-        ):
-            result = await repo.send(message)
-
-    tag = RepoTag(owner=owner, repo=repo_name, is_receive=False)
-    if sent_message_info := extract_sent_message(target_info, result):
-        await create_message_tag(sent_message_info, tag)
+    result = await UniMessage.text(message).send(fallback=False)
+    await create_sent_message_tags(result, tag)

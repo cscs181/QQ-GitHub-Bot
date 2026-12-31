@@ -9,33 +9,25 @@
 
 __author__ = "yanyongyu"
 
+import asyncio
 from datetime import timedelta
-from typing import Generic, TypeVar, Annotated, TypeAlias, cast
+from contextlib import suppress
+from typing import Generic, TypeVar, Annotated, TypeAlias
 
 from nonebot import logger
 from nonebot.params import Depends
 from nonebot.matcher import Matcher
 from nonebot.adapters.github import Event
-from nonebot.adapters.onebot.v11 import Bot as QQBot
-from nonebot.adapters.qq import Bot as QQOfficialBot
+from nonebot_plugin_alconna import UniMessage
+from nonebot_plugin_alconna.uniseg import SerializeFailed
 from nonebot.adapters.github.utils import get_attr_or_item
-from nonebot.adapters.onebot.v11 import Message as QQMessage
-from nonebot.adapters.onebot.v11 import MessageSegment as QQMS
 from nonebot.adapters.qq.exception import ActionFailed as QQOfficialActionFailed
 
 from src.providers.redis import redis_client
 from src.plugins.github.models import Subscription
-from src.plugins.github.helpers import qqofficial_conditional_image
-from src.plugins.github.cache.message_tag import Tag, create_message_tag
-from src.providers.platform import TargetInfo, get_target_bot, extract_sent_message
-from src.providers.platform.targets import (
-    QQUserInfo,
-    QQGroupInfo,
-    QQGuildUserInfo,
-    QQGuildChannelInfo,
-    QQOfficialUserInfo,
-    QQOfficialGroupInfo,
-)
+from src.plugins.github.helpers import image_message
+from src.plugins.github.cache.message_tag import Tag, create_sent_message_tags
+from src.providers.platform import TargetInfo, get_target_bot, get_delivery_target
 
 T = TypeVar("T", bound=Event)
 
@@ -70,132 +62,41 @@ async def list_subscribers(event_info: EVENT_INFO) -> list[Subscription]:
 SUBSCRIBERS: TypeAlias = Annotated[list[Subscription], Depends(list_subscribers)]
 
 
-async def send_subscriber_text(target_info: TargetInfo, text: str, tag: Tag) -> None:
-    bot = await get_target_bot(target_info)
-    if not bot:
-        logger.error("Unable to get target bot", target_info=target_info)
-        return
-
-    try:
-        match target_info:
-            case QQUserInfo():
-                result = await cast(QQBot, bot).send_private_msg(
-                    user_id=target_info.qq_user_id, message=text
-                )
-            case QQGroupInfo():
-                result = await cast(QQBot, bot).send_group_msg(
-                    group_id=target_info.qq_group_id, message=text
-                )
-            case QQOfficialUserInfo():
-                result = await cast(QQOfficialBot, bot).post_c2c_messages(
-                    openid=target_info.qq_user_open_id, msg_type=0, content=text
-                )
-            case QQOfficialGroupInfo():
-                result = await cast(QQOfficialBot, bot).post_group_messages(
-                    group_openid=target_info.qq_group_open_id, msg_type=0, content=text
-                )
-            case QQGuildUserInfo():
-                logger.error("Unable to send message to QQGuild User", user=target_info)
-                return
-            case QQGuildChannelInfo():
-                result = await cast(QQOfficialBot, bot).post_messages(
-                    channel_id=target_info.qq_channel_id, content=text
-                )
-    except QQOfficialActionFailed as e:
-        if e.code in (304045, 304046, 304047, 304048, 304049, 304050):
-            return
-        raise
-
-    if sent_message_info := extract_sent_message(target_info, result):
-        await create_message_tag(sent_message_info, tag)
-
-
-async def send_subscriber_image(
-    target_info: TargetInfo, image: bytes, tag: Tag
+async def send_subscriber_message(
+    target_info: TargetInfo, text: str, tag: Tag, image: bytes | None = None
 ) -> None:
-    bot = await get_target_bot(target_info)
-    if not bot:
-        logger.error("Unable to get target bot", target_info=target_info)
-        return
-
+    target = get_delivery_target(target_info)
+    bot = get_target_bot(target)
+    receipt = None
     try:
-        match target_info:
-            case QQUserInfo():
-                result = await cast(QQBot, bot).send_private_msg(
-                    user_id=target_info.qq_user_id, message=QQMessage(QQMS.image(image))
-                )
-            case QQGroupInfo():
-                result = await cast(QQBot, bot).send_group_msg(
-                    group_id=target_info.qq_group_id,
-                    message=QQMessage(QQMS.image(image)),
-                )
-            case QQOfficialUserInfo():
-                result = await cast(QQOfficialBot, bot).send_to_c2c(
-                    openid=target_info.qq_user_open_id,
-                    message=await qqofficial_conditional_image(image),
-                )
-            case QQOfficialGroupInfo():
-                result = await cast(QQOfficialBot, bot).send_to_group(
-                    group_openid=target_info.qq_group_open_id,
-                    message=await qqofficial_conditional_image(image),
-                )
-            case QQGuildUserInfo():
-                logger.error("Unable to send message to QQGuild User", user=target_info)
-                return
-            case QQGuildChannelInfo():
-                result = await cast(QQOfficialBot, bot).post_messages(
-                    channel_id=target_info.qq_channel_id, file_image=image
-                )
+        if image:
+            message = await image_message(image, target_info)
+            with suppress(SerializeFailed):
+                receipt = await message.send(target=target, bot=bot, fallback=False)
+        if receipt is None:
+            receipt = await UniMessage.text(text).send(
+                target=target, bot=bot, fallback=False
+            )
     except QQOfficialActionFailed as e:
         if e.code in (304045, 304046, 304047, 304048, 304049, 304050):
             return
         raise
-
-    if sent_message_info := extract_sent_message(target_info, result):
-        await create_message_tag(sent_message_info, tag)
+    await create_sent_message_tags(receipt, tag)
 
 
-async def send_subscriber_image_url(
-    target_info: TargetInfo, image: str, tag: Tag
+async def notify_subscribers(
+    subscribers: list[Subscription], text: str, tag: Tag, image: bytes | None = None
 ) -> None:
-    bot = await get_target_bot(target_info)
-    if not bot:
-        logger.error("Unable to get target bot", target_info=target_info)
-        return
-
-    try:
-        match target_info:
-            case QQUserInfo():
-                result = await cast(QQBot, bot).send_private_msg(
-                    user_id=target_info.qq_user_id, message=QQMessage(QQMS.image(image))
-                )
-            case QQGroupInfo():
-                result = await cast(QQBot, bot).send_group_msg(
-                    group_id=target_info.qq_group_id,
-                    message=QQMessage(QQMS.image(image)),
-                )
-            case QQOfficialUserInfo():
-                result = await cast(QQOfficialBot, bot).post_c2c_files(
-                    openid=target_info.qq_user_open_id, file_type=1, url=image
-                )
-            case QQOfficialGroupInfo():
-                result = await cast(QQOfficialBot, bot).post_group_files(
-                    group_openid=target_info.qq_group_open_id, file_type=1, url=image
-                )
-            case QQGuildUserInfo():
-                logger.error("Unable to send message to QQGuild User", user=target_info)
-                return
-            case QQGuildChannelInfo():
-                result = await cast(QQOfficialBot, bot).post_messages(
-                    channel_id=target_info.qq_channel_id, image=image
-                )
-    except QQOfficialActionFailed as e:
-        if e.code in (304045, 304046, 304047, 304048, 304049, 304050):
-            return
-        raise
-
-    if sent_message_info := extract_sent_message(target_info, result):
-        await create_message_tag(sent_message_info, tag)
+    for subscription in subscribers:
+        try:
+            target = subscription.to_subscriber_info()
+            await send_subscriber_message(target, text, tag, image)
+        except Exception as e:
+            logger.opt(exception=e).warning(
+                f"Send message to subscriber failed: {e}",
+                target_info=subscription.subscriber,
+            )
+        await asyncio.sleep(SEND_INTERVAL)
 
 
 class Throttle(Generic[T]):

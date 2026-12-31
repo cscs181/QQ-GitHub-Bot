@@ -1,4 +1,3 @@
-import asyncio
 from typing import cast
 
 from nonebot import logger, on_type
@@ -12,12 +11,7 @@ from src.plugins.github.utils import get_github_bot
 from src.plugins.github.libs.renderer import issue_closed_to_image
 from src.plugins.github.cache.message_tag import IssueTag, PullRequestTag
 
-from ._dependencies import (
-    SUBSCRIBERS,
-    SEND_INTERVAL,
-    send_subscriber_text,
-    send_subscriber_image,
-)
+from ._dependencies import SUBSCRIBERS, notify_subscribers
 
 __plugin_meta__ = PluginMetadata(
     "GitHub Issue/PullRequest 关闭事件通知",
@@ -82,18 +76,4 @@ async def handle_issue_closed_event(
             f"Failed while generating issue/closed image: {e}"
         )
 
-    for target in subscribers:
-        try:
-            if image is not None:
-                await send_subscriber_image(target.to_subscriber_info(), image, tag)
-            else:
-                await send_subscriber_text(
-                    target.to_subscriber_info(), fallback_message, tag
-                )
-        except Exception as e:
-            logger.opt(exception=e).warning(
-                f"Send message to subscriber failed: {e}",
-                target_info=target.to_subscriber_info(),
-            )
-
-        await asyncio.sleep(SEND_INTERVAL)
+    await notify_subscribers(subscribers, fallback_message, tag, image)

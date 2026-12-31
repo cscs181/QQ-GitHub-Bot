@@ -28,7 +28,7 @@ from sqlalchemy import (
     bindparam,
 )
 
-from src.providers.platform import TargetInfo
+from src.providers.platform import TargetInfo, TargetRoute
 
 
 class SubData(TypedDict):
@@ -54,6 +54,7 @@ class Subscription(Model):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     subscriber: Mapped[dict] = mapped_column(JSONB, index=True, nullable=False)
+    route: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     owner: Mapped[str] = mapped_column(String(), nullable=False)
     repo: Mapped[str] = mapped_column(String(), nullable=False)
     event: Mapped[str] = mapped_column(String(), nullable=False)
@@ -61,7 +62,10 @@ class Subscription(Model):
 
     def to_subscriber_info(self) -> TargetInfo:
         """Convert to subscriber info"""
-        return TypeAdapter(TargetInfo).validate_python(self.subscriber)
+        info = TypeAdapter(TargetInfo).validate_python(self.subscriber)
+        if self.route is not None:
+            info.route = TargetRoute.model_validate(self.route)
+        return info
 
     @classmethod
     async def from_info(cls, info: TargetInfo) -> list[Self]:
@@ -84,6 +88,7 @@ class Subscription(Model):
         insert_sql = insert(cls).values([
             {
                 "subscriber": info.model_dump(),
+                "route": info.route.model_dump(mode="json") if info.route else None,
                 **subscription,
             }
             for subscription in subsciptions
@@ -109,7 +114,11 @@ class Subscription(Model):
         )
 
         update_sql = insert_sql.on_conflict_do_update(
-            constraint=UNIQUE_SUBSCRIPTION, set_={"action": new_action}
+            constraint=UNIQUE_SUBSCRIPTION,
+            set_={
+                "action": new_action,
+                "route": func.coalesce(insert_sql.excluded.route, cls.route),
+            },
         )
         async with get_session() as session:
             await session.execute(update_sql)

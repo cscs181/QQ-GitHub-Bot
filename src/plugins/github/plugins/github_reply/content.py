@@ -11,19 +11,15 @@ __author__ = "yanyongyu"
 
 import re
 
+from nonebot import logger
 from nonebot.typing import T_State
-from nonebot.adapters import Message
-from nonebot import logger, on_command
-from nonebot.params import CommandArg
 from nonebot.adapters.github import ActionTimeout
 from playwright.async_api import Error, TimeoutError
-from nonebot.adapters.onebot.v11 import MessageSegment as QQMS
-from nonebot.adapters.qq import MessageSegment as QQOfficialMS
 
-from src.plugins.github import config
+from src.plugins.github.helpers import image_message
 from src.plugins.github.libs.renderer import issue_to_image
+from src.providers.platform import TARGET_INFO, MESSAGE_INFO
 from src.plugins.github.libs.github import ISSUE_REGEX, FULLREPO_REGEX
-from src.plugins.github.helpers import NO_GITHUB_EVENT, qqofficial_conditional_image
 from src.plugins.github.dependencies import (
     ISSUE,
     OPTIONAL_REPLY_TAG,
@@ -33,29 +29,18 @@ from src.plugins.github.cache.message_tag import (
     IssueTag,
     PullRequestTag,
     create_message_tag,
-)
-from src.providers.platform import (
-    TARGET_INFO,
-    MESSAGE_INFO,
-    TargetType,
-    extract_sent_message,
+    create_sent_message_tags,
 )
 
-content = on_command(
-    "content",
-    aliases={"内容"},
-    rule=NO_GITHUB_EVENT,
-    priority=config.github_command_priority,
-    block=True,
-)
+from . import REPLY_TEXT, on_reply_command
+
+content = on_reply_command("{:(content|内容)}")
 
 
 @content.handle()
-async def parse_arg(
-    state: T_State, tag: OPTIONAL_REPLY_TAG, arg: Message = CommandArg()
-):
+async def parse_arg(state: T_State, tag: OPTIONAL_REPLY_TAG, text: REPLY_TEXT):
     # if arg is not empty, use arg as full_name
-    if full_name := arg.extract_plain_text().strip():
+    if full_name := text:
         if not (matched := re.match(rf"^{FULLREPO_REGEX}#{ISSUE_REGEX}$", full_name)):
             await content.finish(
                 "Issue 或 PR 信息错误！\n请重新发送要查看的 Issue 或 PR，"
@@ -96,14 +81,12 @@ async def handle_content(
     is_pr: bool = state["is_pr"]
     issue_info: ISSUE = state["issue_info"]
 
-    await create_message_tag(
-        message_info,
-        (
-            PullRequestTag(owner=owner, repo=repo, number=number, is_receive=True)
-            if is_pr
-            else IssueTag(owner=owner, repo=repo, number=number, is_receive=True)
-        ),
+    tag = (
+        PullRequestTag(owner=owner, repo=repo, number=number, is_receive=True)
+        if is_pr
+        else IssueTag(owner=owner, repo=repo, number=number, is_receive=True)
     )
+    await create_message_tag(message_info, tag)
 
     try:
         async with context() as bot:
@@ -118,18 +101,5 @@ async def handle_content(
         logger.opt(exception=e).error(f"Failed while generating issue image: {e}")
         await content.finish("生成图片出错！请稍后再试")
 
-    match target_info.type:
-        case TargetType.QQ_USER | TargetType.QQ_GROUP:
-            result = await content.send(QQMS.image(img))
-        case TargetType.QQ_OFFICIAL_USER | TargetType.QQ_OFFICIAL_GROUP:
-            result = await content.send(await qqofficial_conditional_image(img))
-        case TargetType.QQGUILD_USER | TargetType.QQGUILD_CHANNEL:
-            result = await content.send(QQOfficialMS.file_image(img))
-
-    tag = (
-        PullRequestTag(owner=owner, repo=repo, number=number, is_receive=False)
-        if is_pr
-        else IssueTag(owner=owner, repo=repo, number=number, is_receive=False)
-    )
-    if sent_message_info := extract_sent_message(target_info, result):
-        await create_message_tag(sent_message_info, tag)
+    result = await (await image_message(img, target_info)).send(fallback=False)
+    await create_sent_message_tags(result, tag)

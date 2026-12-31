@@ -11,44 +11,33 @@ __author__ = "yanyongyu"
 
 import re
 
+from nonebot import logger
 from githubkit.utils import UNSET
 from nonebot.typing import T_State
-from nonebot.adapters import Message
-from nonebot import logger, on_command
-from nonebot.params import CommandArg
+from nonebot_plugin_alconna import UniMessage
 from nonebot.adapters.github import ActionFailed, ActionTimeout
 
-from src.plugins.github import config
+from src.providers.platform import MESSAGE_INFO
 from src.plugins.github.utils import get_github_bot
-from src.plugins.github.helpers import NO_GITHUB_EVENT
 from src.plugins.github.libs.github import ISSUE_REGEX, FULLREPO_REGEX
-from src.plugins.github.cache.message_tag import (
-    IssueTag,
-    PullRequestTag,
-    create_message_tag,
-)
-from src.providers.platform import (
-    TARGET_INFO,
-    MESSAGE_INFO,
-    TargetType,
-    extract_sent_message,
-)
 from src.plugins.github.dependencies import (
     ISSUE,
     AUTHORIZED_USER,
     OPTIONAL_REPLY_TAG,
     bypass_key,
 )
+from src.plugins.github.cache.message_tag import (
+    IssueTag,
+    PullRequestTag,
+    create_message_tag,
+    create_sent_message_tags,
+)
+
+from . import REPLY_TEXT, on_reply_command
 
 ISSUE_CLOSE_REASON = ("completed", "not_planned")
 
-close = on_command(
-    "close",
-    aliases={"关闭"},
-    rule=NO_GITHUB_EVENT,
-    priority=config.github_command_priority,
-    block=True,
-)
+close = on_reply_command("{:(close|关闭)}")
 
 
 @close.handle()
@@ -56,9 +45,9 @@ async def parse_arg(
     state: T_State,
     user: AUTHORIZED_USER,  # command need auth
     tag: OPTIONAL_REPLY_TAG,
-    arg: Message = CommandArg(),
+    text: REPLY_TEXT,
 ):
-    args = arg.extract_plain_text().strip().split(maxsplit=1)
+    args = text.split(maxsplit=1)
     # user reply to a issue or pr
     if isinstance(tag, IssueTag | PullRequestTag):
         state["owner"] = tag.owner
@@ -82,7 +71,8 @@ async def parse_arg(
     else:
         await close.finish(
             "请发送要关闭的 Issue 或 PR，例如："
-            "「/close owner/repo#number」或者「/close owner/repo#number not_planned」"
+            "「/close owner/repo#number」"
+            "或者「/close owner/repo#number not_planned」"
         )
 
 
@@ -90,10 +80,13 @@ async def parse_arg(
 async def check_reason(state: T_State):
     if (reason := state["reason"]) and reason not in ISSUE_CLOSE_REASON:
         await close.finish(
-            f"关闭原因 {reason} 错误！"
-            f"关闭原因必须是 {'/'.join(ISSUE_CLOSE_REASON)}，请重新发送\n"
-            "例如：「/close owner/repo#number」或者"
-            "「/close owner/repo#number not_planned」"
+            UniMessage.text(
+                f"关闭原因 {reason} 错误！"
+                f"关闭原因必须是 {'/'.join(ISSUE_CLOSE_REASON)}，请重新发送\n"
+                "例如：「/close owner/repo#number」或者"
+                "「/close owner/repo#number not_planned」"
+            ),
+            fallback=False,
         )
 
 
@@ -105,7 +98,6 @@ async def check_issue(state: T_State, issue: ISSUE):
 @close.handle()
 async def handle_close(
     state: T_State,
-    target_info: TARGET_INFO,
     message_info: MESSAGE_INFO,
     user: AUTHORIZED_USER,
 ):
@@ -116,14 +108,12 @@ async def handle_close(
     is_pr: bool = state["is_pr"]
     reason: str | None = state["reason"]
 
-    await create_message_tag(
-        message_info,
-        (
-            PullRequestTag(owner=owner, repo=repo, number=number, is_receive=True)
-            if is_pr
-            else IssueTag(owner=owner, repo=repo, number=number, is_receive=True)
-        ),
+    tag = (
+        PullRequestTag(owner=owner, repo=repo, number=number, is_receive=True)
+        if is_pr
+        else IssueTag(owner=owner, repo=repo, number=number, is_receive=True)
     )
+    await create_message_tag(message_info, tag)
 
     try:
         async with bot.as_user(user.access_token):
@@ -155,21 +145,5 @@ async def handle_close(
         logger.opt(exception=e).error(f"Failed while close pr: {e}")
         await close.finish("未知错误发生，请尝试重试或联系管理员")
 
-    match target_info.type:
-        case TargetType.QQ_USER | TargetType.QQ_GROUP:
-            result = await close.send(message)
-        case (
-            TargetType.QQ_OFFICIAL_USER
-            | TargetType.QQGUILD_USER
-            | TargetType.QQ_OFFICIAL_GROUP
-            | TargetType.QQGUILD_CHANNEL
-        ):
-            result = await close.send(message)
-
-    tag = (
-        PullRequestTag(owner=owner, repo=repo, number=number, is_receive=False)
-        if is_pr
-        else IssueTag(owner=owner, repo=repo, number=number, is_receive=False)
-    )
-    if sent_message_info := extract_sent_message(target_info, result):
-        await create_message_tag(sent_message_info, tag)
+    result = await UniMessage.text(message).send(fallback=False)
+    await create_sent_message_tags(result, tag)

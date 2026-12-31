@@ -11,49 +11,36 @@ __author__ = "yanyongyu"
 
 import re
 
+from nonebot import logger
 from nonebot.typing import T_State
-from nonebot.adapters import Message
-from nonebot import logger, on_command
-from nonebot.params import CommandArg
+from nonebot_plugin_alconna import UniMessage
 from nonebot.adapters.github import ActionFailed, ActionTimeout
 
-from src.plugins.github import config
+from src.providers.platform import MESSAGE_INFO
 from src.plugins.github.utils import get_github_bot
-from src.plugins.github.helpers import NO_GITHUB_EVENT
 from src.plugins.github.libs.github import ISSUE_REGEX, FULLREPO_REGEX
-from src.plugins.github.cache.message_tag import (
-    IssueTag,
-    PullRequestTag,
-    create_message_tag,
-)
-from src.providers.platform import (
-    TARGET_INFO,
-    MESSAGE_INFO,
-    TargetType,
-    extract_sent_message,
-)
 from src.plugins.github.dependencies import (
     ISSUE,
     AUTHORIZED_USER,
     OPTIONAL_REPLY_TAG,
     bypass_key,
 )
-
-reopen = on_command(
-    "reopen",
-    aliases={"重新开启"},
-    rule=NO_GITHUB_EVENT,
-    priority=config.github_command_priority,
-    block=True,
+from src.plugins.github.cache.message_tag import (
+    IssueTag,
+    PullRequestTag,
+    create_message_tag,
+    create_sent_message_tags,
 )
+
+from . import REPLY_TEXT, on_reply_command
+
+reopen = on_reply_command("{:(reopen|重新开启)}")
 
 
 @reopen.handle()
-async def parse_arg(
-    state: T_State, tag: OPTIONAL_REPLY_TAG, arg: Message = CommandArg()
-):
+async def parse_arg(state: T_State, tag: OPTIONAL_REPLY_TAG, text: REPLY_TEXT):
     # if arg is not empty, use arg as full_name
-    if full_name := arg.extract_plain_text().strip():
+    if full_name := text:
         if not (matched := re.match(rf"^{FULLREPO_REGEX}#{ISSUE_REGEX}$", full_name)):
             await reopen.finish(
                 "Issue 或 PR 信息错误！\n请重新发送要重新开启的 Issue 或 PR，"
@@ -83,7 +70,6 @@ async def check_issue(state: T_State, issue: ISSUE):
 @reopen.handle()
 async def handle_reopen(
     state: T_State,
-    target_info: TARGET_INFO,
     message_info: MESSAGE_INFO,
     user: AUTHORIZED_USER,
 ):
@@ -93,14 +79,12 @@ async def handle_reopen(
     number: int = int(state["issue"])
     is_pr: bool = state["is_pr"]
 
-    await create_message_tag(
-        message_info,
-        (
-            PullRequestTag(owner=owner, repo=repo, number=number, is_receive=True)
-            if is_pr
-            else IssueTag(owner=owner, repo=repo, number=number, is_receive=True)
-        ),
+    tag = (
+        PullRequestTag(owner=owner, repo=repo, number=number, is_receive=True)
+        if is_pr
+        else IssueTag(owner=owner, repo=repo, number=number, is_receive=True)
     )
+    await create_message_tag(message_info, tag)
 
     try:
         async with bot.as_user(user.access_token):
@@ -129,21 +113,5 @@ async def handle_reopen(
         logger.opt(exception=e).error(f"Failed while reopen issue/pr: {e}")
         await reopen.finish("未知错误发生，请尝试重试或联系管理员")
 
-    match target_info.type:
-        case TargetType.QQ_USER | TargetType.QQ_GROUP:
-            result = await reopen.send(message)
-        case (
-            TargetType.QQ_OFFICIAL_USER
-            | TargetType.QQGUILD_USER
-            | TargetType.QQ_OFFICIAL_GROUP
-            | TargetType.QQGUILD_CHANNEL
-        ):
-            result = await reopen.send(message)
-
-    tag = (
-        PullRequestTag(owner=owner, repo=repo, number=number, is_receive=False)
-        if is_pr
-        else IssueTag(owner=owner, repo=repo, number=number, is_receive=False)
-    )
-    if sent_message_info := extract_sent_message(target_info, result):
-        await create_message_tag(sent_message_info, tag)
+    result = await UniMessage.text(message).send(fallback=False)
+    await create_sent_message_tags(result, tag)
